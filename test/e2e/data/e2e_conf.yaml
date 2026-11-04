@@ -253,7 +253,8 @@ variables:
   CONFORMANCE_WORKER_MACHINE_COUNT: "5"
   CONFORMANCE_CONTROL_PLANE_MACHINE_COUNT: "1"
   E2E_IMAGE_URL: "http://10.0.3.15/capo-e2e-image.tar"
-  # The default user for SSH connections from bastion to machines
+  # The default user for SSH connections from bastion to machines.
+  # Machines using ignition (Flatcar) always use "core".
   SSH_USER_MACHINE: "ubuntu"
   CLUSTER_TOPOLOGY: "true"
   EXP_KUBEADM_BOOTSTRAP_FORMAT_IGNITION: "true"
