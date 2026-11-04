@@ -433,60 +433,12 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 
 	Describe("Workload cluster (flatcar)", func() {
 		It("should be creatable and deletable", func(ctx context.Context) {
-			// Flatcar default user is "core"
-			shared.SetEnvVar(shared.SSHUserMachine, "core", false)
-
 			shared.Logf("Creating a cluster")
 			clusterName := fmt.Sprintf("cluster-%s", namespace.Name)
 			configCluster := prebuiltConfigCluster(clusterName, namespace.Name)
 			configCluster.ControlPlaneMachineCount = ptr.To(int64(1))
 			configCluster.WorkerMachineCount = ptr.To(int64(1))
 			configCluster.Flavor = shared.FlavorFlatcar
-			createCluster(ctx, configCluster, clusterResources)
-			md := clusterResources.MachineDeployments
-
-			workerMachines := framework.GetMachinesByMachineDeployments(ctx, framework.GetMachinesByMachineDeploymentsInput{
-				Lister:            e2eCtx.Environment.BootstrapClusterProxy.GetClient(),
-				ClusterName:       clusterName,
-				Namespace:         namespace.Name,
-				MachineDeployment: *md[0],
-			})
-			controlPlaneMachines := framework.GetControlPlaneMachinesByCluster(ctx, framework.GetControlPlaneMachinesByClusterInput{
-				Lister:      e2eCtx.Environment.BootstrapClusterProxy.GetClient(),
-				ClusterName: clusterName,
-				Namespace:   namespace.Name,
-			})
-			Expect(workerMachines).To(HaveLen(1))
-			Expect(controlPlaneMachines).To(HaveLen(1))
-
-			shared.Logf("Waiting for worker nodes to be in Running phase")
-			statusChecks := []framework.MachineStatusCheck{framework.MachinePhaseCheck(string(clusterv1.MachinePhaseRunning))}
-			machineStatusInput := framework.WaitForMachineStatusCheckInput{
-				Getter:       e2eCtx.Environment.BootstrapClusterProxy.GetClient(),
-				Machine:      &workerMachines[0],
-				StatusChecks: statusChecks,
-			}
-			framework.WaitForMachineStatusCheck(ctx, machineStatusInput, e2eCtx.E2EConfig.GetIntervals(specName, "wait-machine-status")...)
-
-			workloadCluster := e2eCtx.Environment.BootstrapClusterProxy.GetWorkloadCluster(ctx, namespace.Name, clusterName)
-
-			waitForDaemonSetRunning(ctx, workloadCluster.GetClient(), "kube-system", "openstack-cloud-controller-manager")
-
-			waitForNodesReadyWithoutCCMTaint(ctx, workloadCluster.GetClient(), 2)
-		})
-	})
-
-	Describe("Workload cluster (flatcar-sysext)", func() {
-		It("should be creatable and deletable", func(ctx context.Context) {
-			// Flatcar default user is "core"
-			shared.SetEnvVar(shared.SSHUserMachine, "core", false)
-
-			shared.Logf("Creating a cluster")
-			clusterName := fmt.Sprintf("cluster-%s", namespace.Name)
-			configCluster := defaultConfigCluster(clusterName, namespace.Name)
-			configCluster.ControlPlaneMachineCount = ptr.To(int64(1))
-			configCluster.WorkerMachineCount = ptr.To(int64(1))
-			configCluster.Flavor = shared.FlavorFlatcarSysext
 			createCluster(ctx, configCluster, clusterResources)
 			md := clusterResources.MachineDeployments
 
@@ -1454,10 +1406,9 @@ func makeOpenStackMachineTemplate(namespace, clusterName, name string) *infrav1.
 							Name: ptr.To(e2eCtx.E2EConfig.MustGetVariable(shared.OpenStackNodeMachineFlavor)),
 						},
 					},
+					// Use the ORC image created by the cluster template, so this works for all flavors.
 					Image: infrav1.ImageParam{
-						Filter: &infrav1.ImageFilter{
-							Name: ptr.To(e2eCtx.E2EConfig.MustGetVariable(shared.OpenStackImageName)),
-						},
+						ImageRef: &infrav1.ResourceReference{Name: "node-image"},
 					},
 					SSHKeyName: shared.DefaultSSHKeyPairName,
 					IdentityRef: &infrav1.OpenStackIdentityReference{
@@ -1484,10 +1435,9 @@ func makeOpenStackMachineTemplateWithPortOptions(namespace, clusterName, name st
 							Name: ptr.To(e2eCtx.E2EConfig.MustGetVariable(shared.OpenStackNodeMachineFlavor)),
 						},
 					},
+					// Use the ORC image created by the cluster template, so this works for all flavors.
 					Image: infrav1.ImageParam{
-						Filter: &infrav1.ImageFilter{
-							Name: ptr.To(e2eCtx.E2EConfig.MustGetVariable(shared.OpenStackImageName)),
-						},
+						ImageRef: &infrav1.ResourceReference{Name: "node-image"},
 					},
 					SSHKeyName: shared.DefaultSSHKeyPairName,
 					IdentityRef: &infrav1.OpenStackIdentityReference{
