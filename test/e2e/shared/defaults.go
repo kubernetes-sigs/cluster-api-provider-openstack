@@ -38,6 +38,7 @@ const (
 	KubeContext                  = "KUBE_CONTEXT"
 	KubernetesKindVersion        = "KUBERNETES_KIND_VERSION"
 	KubernetesVersion            = "KUBERNETES_VERSION"
+	KubernetesVersionPrebuilt    = "KUBERNETES_VERSION_PREBUILT"
 	KubernetesVersionUpgradeFrom = "KUBERNETES_VERSION_UPGRADE_FROM"
 	CCMPath                      = "CCM"
 	CCMResources                 = "CCM_RESOURCES"

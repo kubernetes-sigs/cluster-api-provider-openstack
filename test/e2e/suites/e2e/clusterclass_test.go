@@ -31,7 +31,8 @@ import (
 var _ = Describe("ClusterClass with ubuntu image [ClusterClass]", func() {
 	capi_e2e.QuickStartSpec(context.TODO(), func() capi_e2e.QuickStartSpecInput {
 		return capi_e2e.QuickStartSpecInput{
-			E2EConfig:             e2eCtx.E2EConfig,
+			// These flavors use the pre-built ubuntu image.
+			E2EConfig:             prebuiltE2EConfig(),
 			ClusterctlConfigPath:  e2eCtx.Environment.ClusterctlConfigPath,
 			BootstrapClusterProxy: e2eCtx.Environment.BootstrapClusterProxy,
 			ArtifactFolder:        e2eCtx.Settings.ArtifactFolder,
@@ -44,7 +45,8 @@ var _ = Describe("ClusterClass with ubuntu image [ClusterClass]", func() {
 var _ = Describe("ClusterClass with bastion [ClusterClass]", func() {
 	capi_e2e.QuickStartSpec(context.TODO(), func() capi_e2e.QuickStartSpecInput {
 		return capi_e2e.QuickStartSpecInput{
-			E2EConfig:             e2eCtx.E2EConfig,
+			// These flavors use the pre-built ubuntu image.
+			E2EConfig:             prebuiltE2EConfig(),
 			ClusterctlConfigPath:  e2eCtx.Environment.ClusterctlConfigPath,
 			BootstrapClusterProxy: e2eCtx.Environment.BootstrapClusterProxy,
 			ArtifactFolder:        e2eCtx.Settings.ArtifactFolder,

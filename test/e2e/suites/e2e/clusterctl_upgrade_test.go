@@ -65,10 +65,10 @@ var _ = Describe("When testing clusterctl upgrades for CAPO (v0.13=>current) and
 			MgmtFlavor:                        shared.FlavorDefault,
 			WorkloadFlavor:                    shared.FlavorCapiV1Beta1,
 			InitWithKubernetesVersion:         e2eCtx.E2EConfig.MustGetVariable(shared.KubernetesKindVersion),
-			// The capi-v1beta1 flavor's OpenStackMachineTemplates are pinned to
-			// the OPENSTACK_IMAGE_NAME_UPGRADE_FROM image (Kubernetes
-			// KUBERNETES_VERSION_UPGRADE_FROM), so the workload cluster's
-			// Kubernetes version must match to avoid an unexpected rollout.
+			// The capi-v1beta1 flavor's OpenStackMachineTemplates use the
+			// OPENSTACK_IMAGE_NAME_UPGRADE_FROM image, which has
+			// KUBERNETES_VERSION_UPGRADE_FROM baked in. The workload cluster's
+			// Kubernetes version must match or the nodes may fail to bootstrap.
 			WorkloadKubernetesVersion:   e2eCtx.E2EConfig.MustGetVariable(shared.KubernetesVersionUpgradeFrom),
 			UseKindForManagementCluster: true,
 		}
@@ -103,10 +103,10 @@ var _ = Describe("When testing clusterctl upgrades for CAPO (v0.14=>current) and
 			MgmtFlavor:                        shared.FlavorDefault,
 			WorkloadFlavor:                    shared.FlavorCapiV1Beta1,
 			InitWithKubernetesVersion:         e2eCtx.E2EConfig.MustGetVariable(shared.KubernetesKindVersion),
-			// The capi-v1beta1 flavor's OpenStackMachineTemplates are pinned to
-			// the OPENSTACK_IMAGE_NAME_UPGRADE_FROM image (Kubernetes
-			// KUBERNETES_VERSION_UPGRADE_FROM), so the workload cluster's
-			// Kubernetes version must match to avoid an unexpected rollout.
+			// The capi-v1beta1 flavor's OpenStackMachineTemplates use the
+			// OPENSTACK_IMAGE_NAME_UPGRADE_FROM image, which has
+			// KUBERNETES_VERSION_UPGRADE_FROM baked in. The workload cluster's
+			// Kubernetes version must match or the nodes may fail to bootstrap.
 			WorkloadKubernetesVersion:   e2eCtx.E2EConfig.MustGetVariable(shared.KubernetesVersionUpgradeFrom),
 			UseKindForManagementCluster: true,
 		}
@@ -141,10 +141,10 @@ var _ = Describe("When testing clusterctl upgrades for CAPO (v0.15=>current) and
 			MgmtFlavor:                        shared.FlavorDefault,
 			WorkloadFlavor:                    shared.FlavorCapiV1Beta1,
 			InitWithKubernetesVersion:         e2eCtx.E2EConfig.MustGetVariable(shared.KubernetesKindVersion),
-			// The capi-v1beta1 flavor's OpenStackMachineTemplates are pinned to
-			// the OPENSTACK_IMAGE_NAME_UPGRADE_FROM image (Kubernetes
-			// KUBERNETES_VERSION_UPGRADE_FROM), so the workload cluster's
-			// Kubernetes version must match to avoid an unexpected rollout.
+			// The capi-v1beta1 flavor's OpenStackMachineTemplates use the
+			// OPENSTACK_IMAGE_NAME_UPGRADE_FROM image, which has
+			// KUBERNETES_VERSION_UPGRADE_FROM baked in. The workload cluster's
+			// Kubernetes version must match or the nodes may fail to bootstrap.
 			WorkloadKubernetesVersion:   e2eCtx.E2EConfig.MustGetVariable(shared.KubernetesVersionUpgradeFrom),
 			UseKindForManagementCluster: true,
 		}

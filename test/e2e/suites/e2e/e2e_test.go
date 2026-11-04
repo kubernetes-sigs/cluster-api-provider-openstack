@@ -22,6 +22,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -437,7 +438,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 
 			shared.Logf("Creating a cluster")
 			clusterName := fmt.Sprintf("cluster-%s", namespace.Name)
-			configCluster := defaultConfigCluster(clusterName, namespace.Name)
+			configCluster := prebuiltConfigCluster(clusterName, namespace.Name)
 			configCluster.ControlPlaneMachineCount = ptr.To(int64(1))
 			configCluster.WorkerMachineCount = ptr.To(int64(1))
 			configCluster.Flavor = shared.FlavorFlatcar
@@ -1369,6 +1370,24 @@ func defaultConfigCluster(clusterName, namespace string) clusterctl.ConfigCluste
 		ClusterName:            clusterName,
 		KubernetesVersion:      e2eCtx.E2EConfig.MustGetVariable(shared.KubernetesVersion),
 	}
+}
+
+// prebuiltConfigCluster is like defaultConfigCluster but uses the Kubernetes version
+// that is baked into the pre-built images (KUBERNETES_VERSION_PREBUILT).
+func prebuiltConfigCluster(clusterName, namespace string) clusterctl.ConfigClusterInput {
+	configCluster := defaultConfigCluster(clusterName, namespace)
+	configCluster.KubernetesVersion = e2eCtx.E2EConfig.MustGetVariable(shared.KubernetesVersionPrebuilt)
+	return configCluster
+}
+
+// prebuiltE2EConfig returns a copy of the E2E config where KUBERNETES_VERSION is
+// set to KUBERNETES_VERSION_PREBUILT. It is meant for upstream test specs that
+// always take the Kubernetes version from KUBERNETES_VERSION.
+func prebuiltE2EConfig() *clusterctl.E2EConfig {
+	cfg := *e2eCtx.E2EConfig
+	cfg.Variables = maps.Clone(cfg.Variables)
+	cfg.Variables[shared.KubernetesVersion] = cfg.MustGetVariable(shared.KubernetesVersionPrebuilt)
+	return &cfg
 }
 
 func getEvents(namespace string) *corev1.EventList {
