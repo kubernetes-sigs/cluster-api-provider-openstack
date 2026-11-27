@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/go-logr/logr"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/flavors"
 	"github.com/gophercloud/gophercloud/v2/openstack/image/v2/images"
 	. "github.com/onsi/ginkgo/v2"
@@ -150,6 +151,7 @@ func TestOpenStackMachineTemplateReconciler_Reconcile_UnhappyPaths(t *testing.T)
 			cl := fake.NewClientBuilder().
 				WithScheme(scheme).
 				WithObjects(tt.objects...).
+				WithStatusSubresource(&infrav1.OpenStackMachineTemplate{}).
 				Build()
 
 			r := &OpenStackMachineTemplateReconciler{
@@ -168,7 +170,7 @@ func TestOpenStackMachineTemplateReconciler_Reconcile_UnhappyPaths(t *testing.T)
 				},
 			}
 
-			_, err := r.Reconcile(ctx, req)
+			_, err := reconcileUntilNoRequeue(ctx, r, req)
 			if tt.wantErr == "" {
 				g.Expect(err).ToNot(HaveOccurred())
 			} else {
@@ -836,7 +838,7 @@ var _ = Describe("OpenStackMachineTemplate controller", func() {
 
 		// Fetch the cluster to get the generated UID
 		createdCluster := &clusterv1.Cluster{}
-		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testCluster.Name, Namespace: testCluster.Namespace}, createdCluster)).To(Succeed())
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testCluster.Name, Namespace: testCluster.Namespace}, createdCluster)).To(BeNil())
 
 		// Set owner reference on OSMT with correct UID
 		testOSMT.OwnerReferences = []metav1.OwnerReference{
@@ -862,7 +864,7 @@ var _ = Describe("OpenStackMachineTemplate controller", func() {
 				Namespace: testOSMT.Namespace,
 			},
 		}
-		result, err := osmtReconciler.Reconcile(ctx, req)
+		result, err := reconcileUntilNoRequeue(ctx, osmtReconciler, req)
 
 		Expect(err).To(MatchError(credentialsErr))
 		Expect(result).To(Equal(reconcile.Result{}))
@@ -888,7 +890,7 @@ var _ = Describe("OpenStackMachineTemplate controller", func() {
 
 		// Fetch the cluster to get the generated UID
 		createdCluster := &clusterv1.Cluster{}
-		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testCluster.Name, Namespace: testCluster.Namespace}, createdCluster)).To(Succeed())
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testCluster.Name, Namespace: testCluster.Namespace}, createdCluster)).To(BeNil())
 
 		// Set owner reference on OSMT with correct UID
 		testOSMT.OwnerReferences = []metav1.OwnerReference{
@@ -917,7 +919,7 @@ var _ = Describe("OpenStackMachineTemplate controller", func() {
 				Namespace: testOSMT.Namespace,
 			},
 		}
-		result, err := osmtReconciler.Reconcile(ctx, req)
+		result, err := reconcileUntilNoRequeue(ctx, osmtReconciler, req)
 
 		Expect(err).To(MatchError(identityAccessErr))
 		Expect(result).To(Equal(reconcile.Result{}))
@@ -932,5 +934,128 @@ var _ = Describe("OpenStackMachineTemplate controller", func() {
 		Expect(condition).ToNot(BeNil())
 		Expect(condition.Reason).To(Equal(infrav1.OpenStackAuthenticationFailedReason))
 		Expect(condition.Message).To(ContainSubstring("Failed to create OpenStack client scope"))
+	})
+
+	It("should stop reconciling and set the paused condition when the cluster is paused", func() {
+		ctx := logr.NewContext(ctx, GinkgoLogr)
+		testCluster.Spec.Paused = new(true)
+		Expect(k8sClient.Create(ctx, testCluster)).To(BeNil())
+
+		// Fetch the cluster to get the generated UID
+		createdCluster := &clusterv1.Cluster{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testCluster.Name, Namespace: testCluster.Namespace}, createdCluster)).To(BeNil())
+
+		// Set owner reference on OSMT with correct UID
+		testOSMT.OwnerReferences = []metav1.OwnerReference{
+			{
+				APIVersion: clusterv1.GroupVersion.String(),
+				Kind:       "Cluster",
+				Name:       createdCluster.Name,
+				UID:        createdCluster.UID,
+			},
+		}
+		Expect(k8sClient.Create(ctx, testOSMT)).To(BeNil())
+
+		req := reconcile.Request{
+			NamespacedName: client.ObjectKey{
+				Name:      testOSMT.Name,
+				Namespace: testOSMT.Namespace,
+			},
+		}
+		result, err := osmtReconciler.Reconcile(ctx, req)
+		Expect(err).To(BeNil())
+		Expect(result).To(Equal(reconcile.Result{}))
+
+		// Fetch the updated OpenStackMachineTemplate to verify the condition was set
+		updatedOSMT := &infrav1.OpenStackMachineTemplate{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testOSMT.Name, Namespace: testOSMT.Namespace}, updatedOSMT)).To(BeNil())
+
+		condition := conditions.Get(updatedOSMT, clusterv1.PausedCondition)
+		Expect(condition).ToNot(BeNil())
+		Expect(condition.Status).To(Equal(metav1.ConditionTrue))
+		Expect(condition.Message).To(ContainSubstring("Cluster spec.paused is set to true"))
+	})
+
+	It("should stop reconciling and set the paused condition when the openstack machine template has the paused annotation", func() {
+		ctx := logr.NewContext(ctx, GinkgoLogr)
+		Expect(k8sClient.Create(ctx, testCluster)).To(BeNil())
+
+		// Fetch the cluster to get the generated UID
+		createdCluster := &clusterv1.Cluster{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testCluster.Name, Namespace: testCluster.Namespace}, createdCluster)).To(BeNil())
+
+		// Set owner reference on OSMT with correct UID
+		testOSMT.OwnerReferences = []metav1.OwnerReference{
+			{
+				APIVersion: clusterv1.GroupVersion.String(),
+				Kind:       "Cluster",
+				Name:       createdCluster.Name,
+				UID:        createdCluster.UID,
+			},
+		}
+		if testOSMT.Annotations == nil {
+			testOSMT.Annotations = map[string]string{}
+		}
+		testOSMT.Annotations[clusterv1.PausedAnnotation] = ""
+
+		Expect(k8sClient.Create(ctx, testOSMT)).To(BeNil())
+
+		req := reconcile.Request{
+			NamespacedName: client.ObjectKey{
+				Name:      testOSMT.Name,
+				Namespace: testOSMT.Namespace,
+			},
+		}
+		result, err := osmtReconciler.Reconcile(ctx, req)
+		Expect(err).To(BeNil())
+		Expect(result).To(Equal(reconcile.Result{}))
+
+		// Fetch the updated OpenStackMachineTemplate to verify the condition was set
+		updatedOSMT := &infrav1.OpenStackMachineTemplate{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testOSMT.Name, Namespace: testOSMT.Namespace}, updatedOSMT)).To(BeNil())
+
+		condition := conditions.Get(updatedOSMT, clusterv1.PausedCondition)
+		Expect(condition).ToNot(BeNil())
+		Expect(condition.Status).To(Equal(metav1.ConditionTrue))
+		Expect(condition.Message).To(ContainSubstring("has the cluster.x-k8s.io/paused annotation"))
+	})
+
+	It("should set the paused condition with NotPaused when cluster or OpenStackMachineTemplate is not paused", func() {
+		ctx := logr.NewContext(ctx, GinkgoLogr)
+		Expect(k8sClient.Create(ctx, testCluster)).To(BeNil())
+
+		// Fetch the cluster to get the generated UID
+		createdCluster := &clusterv1.Cluster{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testCluster.Name, Namespace: testCluster.Namespace}, createdCluster)).To(BeNil())
+
+		// Set owner reference on OSMT with correct UID
+		testOSMT.OwnerReferences = []metav1.OwnerReference{
+			{
+				APIVersion: clusterv1.GroupVersion.String(),
+				Kind:       "Cluster",
+				Name:       createdCluster.Name,
+				UID:        createdCluster.UID,
+			},
+		}
+		Expect(k8sClient.Create(ctx, testOSMT)).To(BeNil())
+
+		req := reconcile.Request{
+			NamespacedName: client.ObjectKey{
+				Name:      testOSMT.Name,
+				Namespace: testOSMT.Namespace,
+			},
+		}
+		result, err := osmtReconciler.Reconcile(ctx, req)
+		Expect(err).To(BeNil())
+		Expect(result.RequeueAfter).NotTo(BeZero())
+
+		// Fetch the updated OpenStackMachineTemplate to verify the condition was set
+		updatedOSMT := &infrav1.OpenStackMachineTemplate{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testOSMT.Name, Namespace: testOSMT.Namespace}, updatedOSMT)).To(BeNil())
+
+		condition := conditions.Get(updatedOSMT, clusterv1.PausedCondition)
+		Expect(condition).ToNot(BeNil())
+		Expect(condition.Status).To(Equal(metav1.ConditionFalse))
+		Expect(condition.Reason).To(Equal(clusterv1.NotPausedReason))
 	})
 })

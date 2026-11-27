@@ -1145,6 +1145,7 @@ func TestOpenStackServerStatusReportable(t *testing.T) {
 var _ = Describe("OpenStackServer controller", func() {
 	var (
 		testServer        *infrav1alpha1.OpenStackServer
+		testCluster       *clusterv1.Cluster
 		testNamespace     string
 		serverReconciler  *OpenStackServerReconciler
 		serverMockCtrl    *gomock.Controller
@@ -1156,6 +1157,10 @@ var _ = Describe("OpenStackServer controller", func() {
 		testNum++
 		testNamespace = fmt.Sprintf("server-test-%d", testNum)
 
+		testCluster = &clusterv1.Cluster{}
+		testCluster.Namespace = testNamespace
+		testCluster.Name = capiClusterName
+
 		testServer = &infrav1alpha1.OpenStackServer{
 			TypeMeta: metav1.TypeMeta{
 				APIVersion: infrav1alpha1.SchemeGroupVersion.Group + "/" + infrav1alpha1.SchemeGroupVersion.Version,
@@ -1164,6 +1169,9 @@ var _ = Describe("OpenStackServer controller", func() {
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "test-server",
 				Namespace: testNamespace,
+				Labels: map[string]string{
+					clusterv1.ClusterNameLabel: capiClusterName,
+				},
 			},
 			Spec: infrav1alpha1.OpenStackServerSpec{
 				IdentityRef: infrav1.OpenStackIdentityReference{
@@ -1195,6 +1203,8 @@ var _ = Describe("OpenStackServer controller", func() {
 			Client:       k8sClient,
 			ScopeFactory: serverMockFactory,
 		}
+
+		Expect(k8sClient.Create(ctx, testCluster)).To(BeNil())
 	})
 
 	AfterEach(func() {
@@ -1210,6 +1220,8 @@ var _ = Describe("OpenStackServer controller", func() {
 		err = patchHelper.Patch(ctx, testServer)
 		Expect(err).To(BeNil())
 		err = k8sClient.Delete(ctx, testServer, &deleteOptions)
+		Expect(err).To(BeNil())
+		err = k8sClient.Delete(ctx, testCluster, &deleteOptions)
 		Expect(err).To(BeNil())
 	})
 
@@ -1233,7 +1245,7 @@ var _ = Describe("OpenStackServer controller", func() {
 				Namespace: testServer.Namespace,
 			},
 		}
-		result, err := serverReconciler.Reconcile(ctx, req)
+		result, err := reconcileUntilNoRequeue(ctx, serverReconciler, req)
 
 		Expect(err).To(MatchError(credentialsErr))
 		Expect(result).To(Equal(reconcile.Result{}))
@@ -1273,7 +1285,7 @@ var _ = Describe("OpenStackServer controller", func() {
 				Namespace: testServer.Namespace,
 			},
 		}
-		result, err := serverReconciler.Reconcile(ctx, req)
+		result, err := reconcileUntilNoRequeue(ctx, serverReconciler, req)
 
 		Expect(err).To(MatchError(identityAccessErr))
 		Expect(result).To(Equal(reconcile.Result{}))
@@ -1288,6 +1300,85 @@ var _ = Describe("OpenStackServer controller", func() {
 		Expect(condition).ToNot(BeNil())
 		Expect(condition.Reason).To(Equal(infrav1.OpenStackAuthenticationFailedReason))
 		Expect(condition.Message).To(ContainSubstring("Failed to create OpenStack client scope"))
+	})
+
+	It("should stop reconciling and set the paused condition when the cluster is paused", func() {
+		ctx := logr.NewContext(ctx, GinkgoLogr)
+		testCluster.Spec.Paused = new(true)
+		Expect(k8sClient.Update(ctx, testCluster)).To(BeNil())
+		Expect(k8sClient.Create(ctx, testServer)).To(BeNil())
+
+		req := reconcile.Request{
+			NamespacedName: client.ObjectKey{
+				Name:      testServer.Name,
+				Namespace: testServer.Namespace,
+			},
+		}
+		result, err := serverReconciler.Reconcile(ctx, req)
+		Expect(err).To(BeNil())
+		Expect(result).To(Equal(reconcile.Result{}))
+
+		// Fetch the updated OpenStackServer to verify the condition was set
+		updatedServer := &infrav1alpha1.OpenStackServer{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testServer.Name, Namespace: testServer.Namespace}, updatedServer)).To(BeNil())
+
+		condition := conditions.Get(updatedServer, clusterv1.PausedCondition)
+		Expect(condition).ToNot(BeNil())
+		Expect(condition.Status).To(Equal(metav1.ConditionTrue))
+		Expect(condition.Message).To(ContainSubstring("Cluster spec.paused is set to true"))
+	})
+
+	It("should stop reconciling and set the paused condition when the openstack server has the paused annotation", func() {
+		ctx := logr.NewContext(ctx, GinkgoLogr)
+		if testServer.Annotations == nil {
+			testServer.Annotations = map[string]string{}
+		}
+		testServer.Annotations[clusterv1.PausedAnnotation] = ""
+
+		Expect(k8sClient.Create(ctx, testServer)).To(BeNil())
+
+		req := reconcile.Request{
+			NamespacedName: client.ObjectKey{
+				Name:      testServer.Name,
+				Namespace: testServer.Namespace,
+			},
+		}
+		result, err := serverReconciler.Reconcile(ctx, req)
+		Expect(err).To(BeNil())
+		Expect(result).To(Equal(reconcile.Result{}))
+
+		// Fetch the updated OpenStackServer to verify the condition was set
+		updatedServer := &infrav1alpha1.OpenStackServer{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testServer.Name, Namespace: testServer.Namespace}, updatedServer)).To(BeNil())
+
+		condition := conditions.Get(updatedServer, clusterv1.PausedCondition)
+		Expect(condition).ToNot(BeNil())
+		Expect(condition.Status).To(Equal(metav1.ConditionTrue))
+		Expect(condition.Message).To(ContainSubstring("has the cluster.x-k8s.io/paused annotation"))
+	})
+
+	It("should set the paused condition with NotPaused when cluster or OpenStackServer is not paused", func() {
+		ctx := logr.NewContext(ctx, GinkgoLogr)
+		Expect(k8sClient.Create(ctx, testServer)).To(BeNil())
+
+		req := reconcile.Request{
+			NamespacedName: client.ObjectKey{
+				Name:      testServer.Name,
+				Namespace: testServer.Namespace,
+			},
+		}
+		result, err := serverReconciler.Reconcile(ctx, req)
+		Expect(err).To(BeNil())
+		Expect(result.RequeueAfter).NotTo(BeZero())
+
+		// Fetch the updated OpenStackServer to verify the condition was set
+		updatedServer := &infrav1alpha1.OpenStackServer{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testServer.Name, Namespace: testServer.Namespace}, updatedServer)).To(BeNil())
+
+		condition := conditions.Get(updatedServer, clusterv1.PausedCondition)
+		Expect(condition).ToNot(BeNil())
+		Expect(condition.Status).To(Equal(metav1.ConditionFalse))
+		Expect(condition.Reason).To(Equal(clusterv1.NotPausedReason))
 	})
 })
 

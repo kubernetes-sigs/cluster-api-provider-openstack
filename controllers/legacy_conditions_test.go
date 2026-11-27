@@ -145,7 +145,7 @@ func TestOpenStackMachineReconcile_FillsMissingConditionReasons(t *testing.T) {
 		ScopeFactory: mockFactory,
 	}
 
-	result, err := reconciler.Reconcile(ctx, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(infraMachine)})
+	result, err := reconcileUntilNoRequeue(ctx, reconciler, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(infraMachine)})
 	g.Expect(err).To(MatchError(credentialsErr))
 	g.Expect(result).To(Equal(reconcile.Result{}))
 

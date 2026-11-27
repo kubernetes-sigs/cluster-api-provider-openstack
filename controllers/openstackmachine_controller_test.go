@@ -1429,7 +1429,7 @@ var _ = Describe("OpenStackMachine controller", func() {
 				Namespace: testMachine.Namespace,
 			},
 		}
-		result, err := machineReconciler.Reconcile(ctx, req)
+		result, err := reconcileUntilNoRequeue(ctx, machineReconciler, req)
 
 		Expect(err).To(MatchError(credentialsErr))
 		Expect(result).To(Equal(reconcile.Result{}))
@@ -1475,7 +1475,7 @@ var _ = Describe("OpenStackMachine controller", func() {
 				Namespace: testMachine.Namespace,
 			},
 		}
-		result, err := machineReconciler.Reconcile(ctx, req)
+		result, err := reconcileUntilNoRequeue(ctx, machineReconciler, req)
 
 		Expect(err).To(MatchError(identityAccessErr))
 		Expect(result).To(Equal(reconcile.Result{}))
@@ -1490,5 +1490,96 @@ var _ = Describe("OpenStackMachine controller", func() {
 		Expect(condition).ToNot(BeNil())
 		Expect(condition.Reason).To(Equal(infrav1.OpenStackAuthenticationFailedReason))
 		Expect(condition.Message).To(ContainSubstring("Failed to create OpenStack client scope"))
+	})
+
+	It("should stop reconciling and set the paused condition when the cluster is paused", func() {
+		ctx := logr.NewContext(ctx, GinkgoLogr)
+
+		capiCluster.Spec.Paused = new(true)
+		Expect(k8sClient.Create(ctx, capiCluster)).To(BeNil())
+		Expect(k8sClient.Create(ctx, testCluster)).To(BeNil())
+		Expect(k8sClient.Create(ctx, capiMachine)).To(BeNil())
+		Expect(k8sClient.Create(ctx, testMachine)).To(BeNil())
+
+		req := reconcile.Request{
+			NamespacedName: client.ObjectKey{
+				Name:      testMachine.Name,
+				Namespace: testMachine.Namespace,
+			},
+		}
+		result, err := machineReconciler.Reconcile(ctx, req)
+		Expect(err).To(BeNil())
+		Expect(result).To(Equal(reconcile.Result{}))
+
+		// Fetch the updated OpenStackMachine to verify the condition was set
+		updatedMachine := &infrav1.OpenStackMachine{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testMachine.Name, Namespace: testMachine.Namespace}, updatedMachine)).To(BeNil())
+
+		condition := conditions.Get(updatedMachine, clusterv1.PausedCondition)
+		Expect(condition).ToNot(BeNil())
+		Expect(condition.Status).To(Equal(metav1.ConditionTrue))
+		Expect(condition.Message).To(ContainSubstring("Cluster spec.paused is set to true"))
+	})
+
+	It("should stop reconciling and set the paused condition when the openstack machine has the paused annotation", func() {
+		ctx := logr.NewContext(ctx, GinkgoLogr)
+
+		Expect(k8sClient.Create(ctx, capiCluster)).To(BeNil())
+		Expect(k8sClient.Create(ctx, testCluster)).To(BeNil())
+		Expect(k8sClient.Create(ctx, capiMachine)).To(BeNil())
+
+		if testMachine.Annotations == nil {
+			testMachine.Annotations = map[string]string{}
+		}
+		testMachine.Annotations[clusterv1.PausedAnnotation] = ""
+
+		Expect(k8sClient.Create(ctx, testMachine)).To(BeNil())
+
+		req := reconcile.Request{
+			NamespacedName: client.ObjectKey{
+				Name:      testMachine.Name,
+				Namespace: testMachine.Namespace,
+			},
+		}
+		result, err := machineReconciler.Reconcile(ctx, req)
+		Expect(err).To(BeNil())
+		Expect(result).To(Equal(reconcile.Result{}))
+
+		// Fetch the updated OpenStackMachine to verify the condition was set
+		updatedMachine := &infrav1.OpenStackMachine{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testMachine.Name, Namespace: testMachine.Namespace}, updatedMachine)).To(BeNil())
+
+		condition := conditions.Get(updatedMachine, clusterv1.PausedCondition)
+		Expect(condition).ToNot(BeNil())
+		Expect(condition.Status).To(Equal(metav1.ConditionTrue))
+		Expect(condition.Message).To(ContainSubstring("has the cluster.x-k8s.io/paused annotation"))
+	})
+
+	It("should set the paused condition with NotPaused when cluster or OpenStackMachine is not paused", func() {
+		ctx := logr.NewContext(ctx, GinkgoLogr)
+
+		Expect(k8sClient.Create(ctx, capiCluster)).To(BeNil())
+		Expect(k8sClient.Create(ctx, testCluster)).To(BeNil())
+		Expect(k8sClient.Create(ctx, capiMachine)).To(BeNil())
+		Expect(k8sClient.Create(ctx, testMachine)).To(BeNil())
+
+		req := reconcile.Request{
+			NamespacedName: client.ObjectKey{
+				Name:      testMachine.Name,
+				Namespace: testMachine.Namespace,
+			},
+		}
+		result, err := machineReconciler.Reconcile(ctx, req)
+		Expect(err).To(BeNil())
+		Expect(result.RequeueAfter).NotTo(BeZero())
+
+		// Fetch the updated OpenStackMachine to verify the condition was set
+		updatedMachine := &infrav1.OpenStackMachine{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testMachine.Name, Namespace: testMachine.Namespace}, updatedMachine)).To(BeNil())
+
+		condition := conditions.Get(updatedMachine, clusterv1.PausedCondition)
+		Expect(condition).ToNot(BeNil())
+		Expect(condition.Status).To(Equal(metav1.ConditionFalse))
+		Expect(condition.Reason).To(Equal(clusterv1.NotPausedReason))
 	})
 })
