@@ -20,10 +20,12 @@ import (
 	"context"
 	"testing"
 
+	"github.com/gophercloud/utils/v2/openstack/clientconfig"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/client-go/kubernetes/scheme"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/yaml"
 )
 
 const (
@@ -186,5 +188,71 @@ func TestGetCloudFromSecret_InvalidCloudName(t *testing.T) {
 	}
 	if cloud.RegionName != "" || cloud.AuthInfo != nil {
 		t.Fatalf("expected zero-value cloud for unknown cloudName, got RegionName=%q AuthInfo-nil=%v", cloud.RegionName, cloud.AuthInfo == nil)
+	}
+}
+
+// TestGetScopeCacheKey tests that scopes are only shared when every input that
+// changes the provider client matches.
+func TestGetScopeCacheKey(t *testing.T) {
+	t.Parallel()
+
+	// Parse a fresh copy for every call so keys never share pointers.
+	newCloud := func(t *testing.T) clientconfig.Cloud {
+		t.Helper()
+		var clouds clientconfig.Clouds
+		if err := yaml.Unmarshal(testCloudsYAML, &clouds); err != nil {
+			t.Fatalf("failed to unmarshal test clouds: %v", err)
+		}
+		return clouds.Clouds[testCloudName]
+	}
+	otherCACert := []byte("-----BEGIN CERTIFICATE-----\nMIIC...\n-----END CERTIFICATE-----\n")
+
+	baseKey, err := getScopeCacheKey(newCloud(t), "", testCACert)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	tests := []struct {
+		name       string
+		regionName string
+		caCert     []byte
+		wantSame   bool
+	}{
+		{
+			name:     "same inputs give the same key",
+			caCert:   testCACert,
+			wantSame: true,
+		},
+		{
+			name:       "the clouds.yaml region gives the same key as an empty region",
+			regionName: testRegion,
+			caCert:     testCACert,
+			wantSame:   true,
+		},
+		{
+			name:       "different region gives a different key",
+			regionName: "RegionTwo",
+			caCert:     testCACert,
+		},
+		{
+			name:   "different CA certificate gives a different key",
+			caCert: otherCACert,
+		},
+		{
+			name: "missing CA certificate gives a different key",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			key, err := getScopeCacheKey(newCloud(t), tt.regionName, tt.caCert)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if same := key == baseKey; same != tt.wantSame {
+				t.Fatalf("expected same key=%v, got key %q and base key %q", tt.wantSame, key, baseKey)
+			}
+		})
 	}
 }
