@@ -136,8 +136,20 @@ func (f *providerScopeFactory) NewClientScopeFromObject(ctx context.Context, ctr
 	return NewCachedProviderScope(f.clientCache, cloud, identityRef.Region, caCert, logger)
 }
 
-func getScopeCacheKey(cloud clientconfig.Cloud) (string, error) {
-	key, err := computeSpewHash(cloud)
+// scopeCacheKeyInput holds every input that changes the provider client built
+// by NewProviderScope. Cached scopes may only be shared when all of them match.
+type scopeCacheKeyInput struct {
+	Cloud      clientconfig.Cloud
+	RegionName string
+	CACert     string
+}
+
+func getScopeCacheKey(cloud clientconfig.Cloud, regionName string, caCert []byte) (string, error) {
+	key, err := computeSpewHash(scopeCacheKeyInput{
+		Cloud:      cloud,
+		RegionName: regionName,
+		CACert:     string(caCert),
+	})
 	if err != nil {
 		return "", err
 	}
@@ -165,7 +177,7 @@ func NewProviderScope(cloud clientconfig.Cloud, regionName string, caCert []byte
 }
 
 func NewCachedProviderScope(cache *cache.LRUExpireCache, cloud clientconfig.Cloud, regionName string, caCert []byte, logger logr.Logger) (Scope, error) {
-	key, err := getScopeCacheKey(cloud)
+	key, err := getScopeCacheKey(cloud, regionName, caCert)
 	if err != nil {
 		return nil, fmt.Errorf("compute cloud config cache key: %w", err)
 	}
