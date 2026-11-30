@@ -899,8 +899,8 @@ sigs.k8s.io/apiserver-network-proxy/konnectivity-client v0.36.0 h1:/YpDJ4vReG7Zm
 sigs.k8s.io/apiserver-network-proxy/konnectivity-client v0.36.0/go.mod h1:tJo1aepTXyR+8Xs3sUsGBDk4Ub2AM5dPAPKJx0mpm5c=
 sigs.k8s.io/cluster-api v1.15.0-beta.0 h1:Yp6/mAAhuv55eWzMG2psF8om3GJRfSnnL+RxXcCCK2k=
 sigs.k8s.io/cluster-api v1.15.0-beta.0/go.mod h1:hm5ZFnSZ/psroksaeyIy9Zq/YRnzn5nEVRvY6grt/aw=
-sigs.k8s.io/cluster-api/api v1.15.0-beta.0 h1:EZlQayrTDGib9VeTTVQwvFaKkg9WLr0AzjVmbPJ3K6s=
-sigs.k8s.io/cluster-api/api v1.15.0-beta.0/go.mod h1:oNxKZVT00hg7y1StPjGDXIcC4wokz5pKq4jdL17Z+tQ=
+sigs.k8s.io/cluster-api/api v1.15.0-beta.1 h1:qN1f8vJ1wZm6opBlWlQug4We5MNf5OXKUpAiq7VbE+I=
+sigs.k8s.io/cluster-api/api v1.15.0-beta.1/go.mod h1:oNxKZVT00hg7y1StPjGDXIcC4wokz5pKq4jdL17Z+tQ=
 sigs.k8s.io/cluster-api/hack/tools v0.0.0-20250805173327-a7b9f27af519 h1:WkOO6Fg3tmbuFXqTMFfs80mapaQyBbdIC5p86LIVlBI=
 sigs.k8s.io/cluster-api/hack/tools v0.0.0-20250805173327-a7b9f27af519/go.mod h1:/Zjkh19AmjuI4piKJ1fAZW7k0cDZsSoAAcGHKGZJTZU=
 sigs.k8s.io/cluster-api/test v1.15.0-beta.0 h1:4v0FS2cz4WNlqPZXQke+r2ioIKDdwXbSPPxPvDBAyYs=

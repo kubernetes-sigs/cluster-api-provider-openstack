@@ -28066,7 +28066,7 @@ func schema_cluster_api_api_core_v1beta1_ControlPlaneClass(ref common.ReferenceC
 					},
 					"nodeDeletionTimeout": {
 						SchemaProps: spec.SchemaProps{
-							Description: "nodeDeletionTimeout defines how long the controller will attempt to delete the Node that the Machine hosts after the Machine is marked for deletion. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds. NOTE: This value can be overridden while defining a Cluster.Topology.",
+							Description: "nodeDeletionTimeout defines how long the controller will attempt to delete the Node that the Machine hosts, measured from when the deletion of the Node started. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds. NOTE: This value can be overridden while defining a Cluster.Topology.",
 							Ref:         ref(metav1.Duration{}.OpenAPIModelName()),
 						},
 					},
@@ -28190,7 +28190,7 @@ func schema_cluster_api_api_core_v1beta1_ControlPlaneTopology(ref common.Referen
 					},
 					"nodeDeletionTimeout": {
 						SchemaProps: spec.SchemaProps{
-							Description: "nodeDeletionTimeout defines how long the controller will attempt to delete the Node that the Machine hosts after the Machine is marked for deletion. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds.",
+							Description: "nodeDeletionTimeout defines how long the controller will attempt to delete the Node that the Machine hosts, measured from when the deletion of the Node started. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds.",
 							Ref:         ref(metav1.Duration{}.OpenAPIModelName()),
 						},
 					},
@@ -28887,6 +28887,12 @@ func schema_cluster_api_api_core_v1beta1_MachineDeletionStatus(ref common.Refere
 							Ref:         ref(metav1.Time{}.OpenAPIModelName()),
 						},
 					},
+					"nodeDeletionStartTime": {
+						SchemaProps: spec.SchemaProps{
+							Description: "nodeDeletionStartTime is the time when the deletion of the Node started and is used to determine if the NodeDeletionTimeout is exceeded. Only present when the Machine has a deletionTimestamp and deleting the Node had been started.",
+							Ref:         ref(metav1.Time{}.OpenAPIModelName()),
+						},
+					},
 				},
 			},
 		},
@@ -29000,7 +29006,7 @@ func schema_cluster_api_api_core_v1beta1_MachineDeploymentClass(ref common.Refer
 					},
 					"nodeDeletionTimeout": {
 						SchemaProps: spec.SchemaProps{
-							Description: "nodeDeletionTimeout defines how long the controller will attempt to delete the Node that the Machine hosts after the Machine is marked for deletion. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds. NOTE: This value can be overridden while defining a Cluster.Topology using this MachineDeploymentClass.",
+							Description: "nodeDeletionTimeout defines how long the controller will attempt to delete the Node that the Machine hosts, measured from when the deletion of the Node started. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds. NOTE: This value can be overridden while defining a Cluster.Topology using this MachineDeploymentClass.",
 							Ref:         ref(metav1.Duration{}.OpenAPIModelName()),
 						},
 					},
@@ -29447,6 +29453,13 @@ func schema_cluster_api_api_core_v1beta1_MachineDeploymentTopology(ref common.Re
 							Format:      "",
 						},
 					},
+					"version": {
+						SchemaProps: spec.SchemaProps{
+							Description: "version is the optional Kubernetes version for this MachineDeployment. When set, it overrides Cluster.spec.topology.version for this MachineDeployment only, enabling manual version management and upgrade scheduling.\n\nIt cannot be greater than Cluster.spec.topology.version and it cannot be decreased. Skew between this version and the control plane version is enforced according to the Kubernetes version skew policy.\n\nIf unset, the MachineDeployment uses Cluster.spec.topology.version and is upgraded together with the Cluster whenever Cluster.spec.topology.version changes. Once set, the MachineDeployment is upgraded only by changing this field, and the field can be unset only if this version is equal to Cluster.spec.topology.version.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
 					"failureDomain": {
 						SchemaProps: spec.SchemaProps{
 							Description: "failureDomain is the failure domain the machines will be created in. Must match a key in the FailureDomains map stored on the cluster object.",
@@ -29481,7 +29494,7 @@ func schema_cluster_api_api_core_v1beta1_MachineDeploymentTopology(ref common.Re
 					},
 					"nodeDeletionTimeout": {
 						SchemaProps: spec.SchemaProps{
-							Description: "nodeDeletionTimeout defines how long the controller will attempt to delete the Node that the Machine hosts after the Machine is marked for deletion. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds.",
+							Description: "nodeDeletionTimeout defines how long the controller will attempt to delete the Node that the Machine hosts, measured from when the deletion of the Node started. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds.",
 							Ref:         ref(metav1.Duration{}.OpenAPIModelName()),
 						},
 					},
@@ -30987,6 +31000,13 @@ func schema_cluster_api_api_core_v1beta1_MachinePoolTopology(ref common.Referenc
 							Format:      "",
 						},
 					},
+					"version": {
+						SchemaProps: spec.SchemaProps{
+							Description: "version is the optional Kubernetes version for this MachinePool. When set, it overrides Cluster.spec.topology.version for this MachinePool only, enabling manual version management and upgrade scheduling.\n\nIt cannot be greater than Cluster.spec.topology.version and it cannot be decreased. Skew between this version and the control plane version is enforced according to the Kubernetes version skew policy.\n\nIf unset, the MachinePool uses Cluster.spec.topology.version and is upgraded together with the Cluster whenever Cluster.spec.topology.version changes. Once set, the MachinePool is upgraded only by changing this field, and the field can be unset only if this version is equal to Cluster.spec.topology.version.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
 					"failureDomains": {
 						SchemaProps: spec.SchemaProps{
 							Description: "failureDomains is the list of failure domains the machine pool will be created in. Must match a key in the FailureDomains map stored on the cluster object.",
@@ -31648,7 +31668,7 @@ func schema_cluster_api_api_core_v1beta1_MachineSpec(ref common.ReferenceCallbac
 					},
 					"nodeDeletionTimeout": {
 						SchemaProps: spec.SchemaProps{
-							Description: "nodeDeletionTimeout defines how long the controller will attempt to delete the Node that the Machine hosts after the Machine is marked for deletion. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds.",
+							Description: "nodeDeletionTimeout defines how long the controller will attempt to delete the Node that the Machine hosts, measured from when the deletion of the Node started. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds.",
 							Ref:         ref(metav1.Duration{}.OpenAPIModelName()),
 						},
 					},
@@ -34424,7 +34444,7 @@ func schema_cluster_api_api_core_v1beta2_ControlPlaneClassMachineDeletionSpec(re
 					},
 					"nodeDeletionTimeoutSeconds": {
 						SchemaProps: spec.SchemaProps{
-							Description: "nodeDeletionTimeoutSeconds defines how long the controller will attempt to delete the Node that the Machine hosts after the Machine is marked for deletion. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds. NOTE: This value can be overridden while defining a Cluster.Topology.",
+							Description: "nodeDeletionTimeoutSeconds defines how long the controller will attempt to delete the Node that the Machine hosts, measured from when the deletion of the Node started. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds. NOTE: This value can be overridden while defining a Cluster.Topology.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
@@ -34776,7 +34796,7 @@ func schema_cluster_api_api_core_v1beta2_ControlPlaneTopologyMachineDeletionSpec
 					},
 					"nodeDeletionTimeoutSeconds": {
 						SchemaProps: spec.SchemaProps{
-							Description: "nodeDeletionTimeoutSeconds defines how long the controller will attempt to delete the Node that the Machine hosts after the Machine is marked for deletion. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds.",
+							Description: "nodeDeletionTimeoutSeconds defines how long the controller will attempt to delete the Node that the Machine hosts, measured from when the deletion of the Node started. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
@@ -35445,7 +35465,7 @@ func schema_cluster_api_api_core_v1beta2_MachineDeletionSpec(ref common.Referenc
 					},
 					"nodeDeletionTimeoutSeconds": {
 						SchemaProps: spec.SchemaProps{
-							Description: "nodeDeletionTimeoutSeconds defines how long the controller will attempt to delete the Node that the Machine hosts after the Machine is marked for deletion. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds.",
+							Description: "nodeDeletionTimeoutSeconds defines how long the controller will attempt to delete the Node that the Machine hosts, measured from when the deletion of the Node started. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
@@ -35484,6 +35504,12 @@ func schema_cluster_api_api_core_v1beta2_MachineDeletionStatus(ref common.Refere
 					"waitForPreTerminateHookStartTime": {
 						SchemaProps: spec.SchemaProps{
 							Description: "waitForPreTerminateHookStartTime is the time when waiting for pre-terminate hooks started and is used to determine if the pre-terminate hooks are taking too long. Only present when the Machine has a deletionTimestamp and waiting for pre-terminate hooks had been started.",
+							Ref:         ref(metav1.Time{}.OpenAPIModelName()),
+						},
+					},
+					"nodeDeletionStartTime": {
+						SchemaProps: spec.SchemaProps{
+							Description: "nodeDeletionStartTime is the time when the deletion of the Node started and is used to determine if the nodeDeletionTimeoutSeconds is exceeded. Only present when the Machine has a deletionTimestamp and deleting the Node had been started.",
 							Ref:         ref(metav1.Time{}.OpenAPIModelName()),
 						},
 					},
@@ -35931,7 +35957,7 @@ func schema_cluster_api_api_core_v1beta2_MachineDeploymentClassMachineDeletionSp
 					},
 					"nodeDeletionTimeoutSeconds": {
 						SchemaProps: spec.SchemaProps{
-							Description: "nodeDeletionTimeoutSeconds defines how long the controller will attempt to delete the Node that the Machine hosts after the Machine is marked for deletion. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds. NOTE: This value can be overridden while defining a Cluster.Topology using this MachineDeploymentClass.",
+							Description: "nodeDeletionTimeoutSeconds defines how long the controller will attempt to delete the Node that the Machine hosts, measured from when the deletion of the Node started. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds. NOTE: This value can be overridden while defining a Cluster.Topology using this MachineDeploymentClass.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
@@ -36457,6 +36483,13 @@ func schema_cluster_api_api_core_v1beta2_MachineDeploymentTopology(ref common.Re
 							Format:      "",
 						},
 					},
+					"version": {
+						SchemaProps: spec.SchemaProps{
+							Description: "version is the optional Kubernetes version for this MachineDeployment. When set, it overrides Cluster.spec.topology.version for this MachineDeployment only, enabling manual version management and upgrade scheduling.\n\nIt cannot be greater than Cluster.spec.topology.version and it cannot be decreased. Skew between this version and the control plane version is enforced according to the Kubernetes version skew policy.\n\nIf unset, the MachineDeployment uses Cluster.spec.topology.version and is upgraded together with the Cluster whenever Cluster.spec.topology.version changes. Once set, the MachineDeployment is upgraded only by changing this field, and the field can be unset only if this version is equal to Cluster.spec.topology.version.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
 					"failureDomain": {
 						SchemaProps: spec.SchemaProps{
 							Description: "failureDomain is the failure domain the machines will be created in. Must match a key in the FailureDomains map stored on the cluster object.",
@@ -36763,7 +36796,7 @@ func schema_cluster_api_api_core_v1beta2_MachineDeploymentTopologyMachineDeletio
 					},
 					"nodeDeletionTimeoutSeconds": {
 						SchemaProps: spec.SchemaProps{
-							Description: "nodeDeletionTimeoutSeconds defines how long the controller will attempt to delete the Node that the Machine hosts after the Machine is marked for deletion. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds.",
+							Description: "nodeDeletionTimeoutSeconds defines how long the controller will attempt to delete the Node that the Machine hosts, measured from when the deletion of the Node started. A duration of 0 will retry deletion indefinitely. Defaults to 10 seconds.",
 							Type:        []string{"integer"},
 							Format:      "int32",
 						},
@@ -38376,6 +38409,13 @@ func schema_cluster_api_api_core_v1beta2_MachinePoolTopology(ref common.Referenc
 					"name": {
 						SchemaProps: spec.SchemaProps{
 							Description: "name is the unique identifier for this MachinePoolTopology. The value is used with other unique identifiers to create a MachinePool's Name (e.g. cluster's name, etc). In case the name is greater than the allowed maximum length, the values are hashed together.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
+					"version": {
+						SchemaProps: spec.SchemaProps{
+							Description: "version is the optional Kubernetes version for this MachinePool. When set, it overrides Cluster.spec.topology.version for this MachinePool only, enabling manual version management and upgrade scheduling.\n\nIt cannot be greater than Cluster.spec.topology.version and it cannot be decreased. Skew between this version and the control plane version is enforced according to the Kubernetes version skew policy.\n\nIf unset, the MachinePool uses Cluster.spec.topology.version and is upgraded together with the Cluster whenever Cluster.spec.topology.version changes. Once set, the MachinePool is upgraded only by changing this field, and the field can be unset only if this version is equal to Cluster.spec.topology.version.",
 							Type:        []string{"string"},
 							Format:      "",
 						},
