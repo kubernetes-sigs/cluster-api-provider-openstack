@@ -35,9 +35,9 @@ import (
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	ipamv1 "sigs.k8s.io/cluster-api/api/ipam/v1beta2"
 	"sigs.k8s.io/cluster-api/util"
-	"sigs.k8s.io/cluster-api/util/annotations"
 	conditions "sigs.k8s.io/cluster-api/util/conditions"
 	"sigs.k8s.io/cluster-api/util/patch"
+	"sigs.k8s.io/cluster-api/util/paused"
 	"sigs.k8s.io/cluster-api/util/predicates"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
@@ -104,10 +104,6 @@ func (r *OpenStackServerReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		return ctrl.Result{}, err
 	}
 
-	// Conditions written by CAPO < 0.15 may lack a reason, which makes patching the status fail.
-	// This must happen after creating the patch helper so the fix is included in the patch.
-	utils.EnsureConditionReasons(openStackServer)
-
 	defer func() {
 		// Propagate terminal errors
 		terminalError := &capoerrors.TerminalError{}
@@ -126,6 +122,32 @@ func (r *OpenStackServerReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		}
 	}()
 
+	// Conditions written by CAPO < 0.15 may lack a reason, which makes patching the status fail.
+	// This must happen after creating the patch helper so the fix is included in the patch.
+	// If updated, requeue so that later the paused condition can be set normally.
+	if utils.EnsureConditionReasons(openStackServer) {
+		return ctrl.Result{RequeueAfter: utils.ReconcilingRetryTime}, nil
+	}
+
+	logger := log.WithValues("OpenStackServer", klog.KObj(openStackServer))
+	logger.Info("Reconciling OpenStackServer")
+
+	cluster, err := getClusterFromMetadata(ctx, r.Client, openStackServer.ObjectMeta)
+	if err != nil {
+		return reconcile.Result{}, err
+	}
+	isPaused, requeue, err := paused.EnsurePausedCondition(ctx, r.Client, cluster, openStackServer)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	if isPaused {
+		logger.Info("OpenStackServer or linked to a Cluster that is paused. Won't reconcile")
+		return ctrl.Result{}, nil
+	}
+	if requeue {
+		return ctrl.Result{RequeueAfter: utils.ReconcilingRetryTime}, nil
+	}
+
 	clientScope, err := r.ScopeFactory.NewClientScopeFromObject(ctx, r.Client, r.CaCertificates, log, openStackServer)
 	if err != nil {
 		conditions.Set(openStackServer, metav1.Condition{
@@ -142,20 +164,6 @@ func (r *OpenStackServerReconciler) Reconcile(ctx context.Context, req ctrl.Requ
 		Reason: infrav1.ReadyConditionReason,
 	})
 	scope := scope.NewWithLogger(clientScope, log)
-
-	logger := scope.Logger().WithValues("OpenStackServer", klog.KObj(openStackServer))
-	logger.Info("Reconciling OpenStackServer")
-
-	cluster, err := getClusterFromMetadata(ctx, r.Client, openStackServer.ObjectMeta)
-	if err != nil {
-		return reconcile.Result{}, err
-	}
-	if cluster != nil {
-		if annotations.IsPaused(cluster, openStackServer) {
-			scope.Logger().Info("OpenStackServer linked to a Cluster that is paused. Won't reconcile")
-			return reconcile.Result{}, nil
-		}
-	}
 
 	// Handle deleted servers
 	if !openStackServer.DeletionTimestamp.IsZero() {

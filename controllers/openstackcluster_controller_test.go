@@ -22,6 +22,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/go-logr/logr"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/layer3/floatingips"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/layer3/routers"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/security/groups"
@@ -246,7 +247,7 @@ var _ = Describe("OpenStackCluster controller", func() {
 		mockScopeFactory.SetClientScopeCreateError(identityAccessErr)
 
 		req := createRequestFromOSCluster(testCluster)
-		result, err := reconciler.Reconcile(ctx, req)
+		result, err := reconcileUntilNoRequeue(ctx, reconciler, req)
 
 		Expect(err).To(MatchError(identityAccessErr))
 		Expect(result).To(Equal(reconcile.Result{}))
@@ -280,7 +281,7 @@ var _ = Describe("OpenStackCluster controller", func() {
 		mockScopeFactory.SetClientScopeCreateError(credentialsErr)
 
 		req := createRequestFromOSCluster(testCluster)
-		result, err := reconciler.Reconcile(ctx, req)
+		result, err := reconcileUntilNoRequeue(ctx, reconciler, req)
 
 		Expect(err).To(MatchError(credentialsErr))
 		Expect(result).To(Equal(reconcile.Result{}))
@@ -316,7 +317,8 @@ var _ = Describe("OpenStackCluster controller", func() {
 		credentialsErr := fmt.Errorf("secret not found: non-existent-secret")
 		mockScopeFactory.SetClientScopeCreateError(credentialsErr)
 
-		result, err := reconciler.Reconcile(ctx, createRequestFromOSCluster(testCluster))
+		req := createRequestFromOSCluster(testCluster)
+		result, err := reconcileUntilNoRequeue(ctx, reconciler, req)
 
 		// The only error must be the one from the reconciliation itself, not a failure to patch the status.
 		Expect(err).To(MatchError(credentialsErr))
@@ -398,7 +400,7 @@ var _ = Describe("OpenStackCluster controller", func() {
 		clientCreateErr := fmt.Errorf("Test failure")
 		mockScopeFactory.SetClientScopeCreateError(clientCreateErr)
 
-		result, err := reconciler.Reconcile(ctx, req)
+		result, err := reconcileUntilNoRequeue(ctx, reconciler, req)
 		// Expect error for getting OS client and empty result
 		Expect(err).To(MatchError(clientCreateErr))
 		Expect(result).To(Equal(reconcile.Result{}))
@@ -1555,6 +1557,91 @@ var _ = Describe("OpenStackCluster controller", func() {
 		// NetworkReadyCondition and SecurityGroupsReadyCondition should still be True
 		Expect(conditions.IsTrue(testCluster, infrav1.NetworkReadyCondition)).To(BeTrue())
 		Expect(conditions.IsTrue(testCluster, infrav1.SecurityGroupsReadyCondition)).To(BeTrue())
+	})
+
+	It("should stop reconciling and set the paused condition when the cluster is paused", func() {
+		ctx := logr.NewContext(ctx, GinkgoLogr)
+
+		capiCluster.Spec.Paused = new(true)
+		Expect(k8sClient.Create(ctx, capiCluster)).To(BeNil())
+		Expect(k8sClient.Create(ctx, testCluster)).To(BeNil())
+
+		req := reconcile.Request{
+			NamespacedName: client.ObjectKey{
+				Name:      testCluster.Name,
+				Namespace: testCluster.Namespace,
+			},
+		}
+		result, err := reconciler.Reconcile(ctx, req)
+		Expect(err).To(BeNil())
+		Expect(result).To(Equal(reconcile.Result{}))
+
+		// Fetch the updated OpenStackCluster to verify the condition was set
+		updatedCluster := &infrav1.OpenStackCluster{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testCluster.Name, Namespace: testCluster.Namespace}, updatedCluster)).To(BeNil())
+
+		condition := conditions.Get(updatedCluster, clusterv1.PausedCondition)
+		Expect(condition).ToNot(BeNil())
+		Expect(condition.Status).To(Equal(metav1.ConditionTrue))
+		Expect(condition.Message).To(ContainSubstring("Cluster spec.paused is set to true"))
+	})
+
+	It("should stop reconciling and set the paused condition when the openstack cluster has the paused annotation", func() {
+		ctx := logr.NewContext(ctx, GinkgoLogr)
+
+		Expect(k8sClient.Create(ctx, capiCluster)).To(BeNil())
+
+		if testCluster.Annotations == nil {
+			testCluster.Annotations = map[string]string{}
+		}
+		testCluster.Annotations[clusterv1.PausedAnnotation] = ""
+
+		Expect(k8sClient.Create(ctx, testCluster)).To(BeNil())
+
+		req := reconcile.Request{
+			NamespacedName: client.ObjectKey{
+				Name:      testCluster.Name,
+				Namespace: testCluster.Namespace,
+			},
+		}
+		result, err := reconciler.Reconcile(ctx, req)
+		Expect(err).To(BeNil())
+		Expect(result).To(Equal(reconcile.Result{}))
+
+		// Fetch the updated OpenStackCluster to verify the condition was set
+		updatedCluster := &infrav1.OpenStackCluster{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testCluster.Name, Namespace: testCluster.Namespace}, updatedCluster)).To(BeNil())
+
+		condition := conditions.Get(updatedCluster, clusterv1.PausedCondition)
+		Expect(condition).ToNot(BeNil())
+		Expect(condition.Status).To(Equal(metav1.ConditionTrue))
+		Expect(condition.Message).To(ContainSubstring("has the cluster.x-k8s.io/paused annotation"))
+	})
+
+	It("should set the paused condition with NotPaused when cluster or OpenStackCluster is not paused", func() {
+		ctx := logr.NewContext(ctx, GinkgoLogr)
+
+		Expect(k8sClient.Create(ctx, capiCluster)).To(BeNil())
+		Expect(k8sClient.Create(ctx, testCluster)).To(BeNil())
+
+		req := reconcile.Request{
+			NamespacedName: client.ObjectKey{
+				Name:      testCluster.Name,
+				Namespace: testCluster.Namespace,
+			},
+		}
+		result, err := reconciler.Reconcile(ctx, req)
+		Expect(err).To(BeNil())
+		Expect(result.RequeueAfter).NotTo(BeZero())
+
+		// Fetch the updated OpenStackCluster to verify the condition was set
+		updatedCluster := &infrav1.OpenStackCluster{}
+		Expect(k8sClient.Get(ctx, client.ObjectKey{Name: testCluster.Name, Namespace: testCluster.Namespace}, updatedCluster)).To(BeNil())
+
+		condition := conditions.Get(updatedCluster, clusterv1.PausedCondition)
+		Expect(condition).ToNot(BeNil())
+		Expect(condition.Status).To(Equal(metav1.ConditionFalse))
+		Expect(condition.Reason).To(Equal(clusterv1.NotPausedReason))
 	})
 })
 

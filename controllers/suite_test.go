@@ -31,8 +31,10 @@ import (
 	"k8s.io/client-go/rest"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	"sigs.k8s.io/cluster-api/test/framework"
+	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
+	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	infrav1alpha1 "sigs.k8s.io/cluster-api-provider-openstack/api/v1alpha1"
 	infrav1 "sigs.k8s.io/cluster-api-provider-openstack/api/v1beta2"
@@ -128,3 +130,18 @@ var _ = Describe("EnvTest sanity check", func() {
 		// will actually stay in "Terminating" state and never be completely gone.
 	})
 })
+
+// reconcileUntilNoRequeue runs reconciliation until the result has neither Requeue nor RequeueAfter set.
+func reconcileUntilNoRequeue(ctx context.Context, r reconcile.Reconciler, req ctrl.Request) (ctrl.Result, error) {
+	var result ctrl.Result
+	var err error
+
+	for {
+		result, err = r.Reconcile(ctx, req)
+		if err != nil || (result.RequeueAfter == 0 && !result.Requeue) { //nolint
+			break
+		}
+	}
+
+	return result, err
+}
