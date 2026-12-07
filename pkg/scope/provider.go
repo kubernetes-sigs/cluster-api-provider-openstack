@@ -21,6 +21,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
+	"net"
 	"net/http"
 	"time"
 
@@ -50,6 +51,20 @@ const (
 	CASecretKey     = "cacert"
 )
 
+const (
+	// DefaultOpenStackRequestTimeout is the default limit on the total time of
+	// a single OpenStack API request, including reading the response body.
+	DefaultOpenStackRequestTimeout = 2 * time.Minute
+
+	// openStackDialTimeout limits how long establishing a TCP connection to an
+	// OpenStack endpoint may take.
+	openStackDialTimeout = 30 * time.Second
+
+	// openStackTLSHandshakeTimeout limits how long the TLS handshake with an
+	// OpenStack endpoint may take.
+	openStackTLSHandshakeTimeout = 10 * time.Second
+)
+
 // IdentityAccessDeniedError is returned when a namespace is not permitted to use a ClusterIdentity.
 type IdentityAccessDeniedError struct {
 	IdentityName       string
@@ -61,7 +76,8 @@ func (e *IdentityAccessDeniedError) Error() string {
 }
 
 type providerScopeFactory struct {
-	clientCache *cache.LRUExpireCache
+	clientCache    *cache.LRUExpireCache
+	requestTimeout time.Duration
 }
 
 func (f *providerScopeFactory) NewClientScopeFromObject(ctx context.Context, ctrlClient client.Client, defaultCACert []byte, logger logr.Logger, objects ...infrav1.IdentityRefProvider) (Scope, error) {
@@ -130,10 +146,10 @@ func (f *providerScopeFactory) NewClientScopeFromObject(ctx context.Context, ctr
 	}
 
 	if f.clientCache == nil {
-		return NewProviderScope(cloud, identityRef.Region, caCert, logger)
+		return NewProviderScope(cloud, identityRef.Region, caCert, f.requestTimeout, logger)
 	}
 
-	return NewCachedProviderScope(f.clientCache, cloud, identityRef.Region, caCert, logger)
+	return NewCachedProviderScope(f.clientCache, cloud, identityRef.Region, caCert, f.requestTimeout, logger)
 }
 
 // scopeCacheKeyInput holds every input that changes the provider client built
@@ -172,8 +188,8 @@ type providerScope struct {
 	projectID          string
 }
 
-func NewProviderScope(cloud clientconfig.Cloud, regionName string, caCert []byte, logger logr.Logger) (Scope, error) {
-	providerClient, clientOpts, projectID, err := NewProviderClient(cloud, regionName, caCert, logger)
+func NewProviderScope(cloud clientconfig.Cloud, regionName string, caCert []byte, requestTimeout time.Duration, logger logr.Logger) (Scope, error) {
+	providerClient, clientOpts, projectID, err := NewProviderClient(cloud, regionName, caCert, requestTimeout, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +201,7 @@ func NewProviderScope(cloud clientconfig.Cloud, regionName string, caCert []byte
 	}, nil
 }
 
-func NewCachedProviderScope(cache *cache.LRUExpireCache, cloud clientconfig.Cloud, regionName string, caCert []byte, logger logr.Logger) (Scope, error) {
+func NewCachedProviderScope(cache *cache.LRUExpireCache, cloud clientconfig.Cloud, regionName string, caCert []byte, requestTimeout time.Duration, logger logr.Logger) (Scope, error) {
 	key, err := getScopeCacheKey(cloud, regionName, caCert)
 	if err != nil {
 		return nil, fmt.Errorf("compute cloud config cache key: %w", err)
@@ -196,7 +212,7 @@ func NewCachedProviderScope(cache *cache.LRUExpireCache, cloud clientconfig.Clou
 		return scope.(Scope), nil
 	}
 
-	scope, err := NewProviderScope(cloud, regionName, caCert, logger)
+	scope, err := NewProviderScope(cloud, regionName, caCert, requestTimeout, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -245,7 +261,10 @@ func (s *providerScope) ExtractToken() (*tokens.Token, error) {
 	return tokens.Get(context.TODO(), client, s.providerClient.Token()).ExtractToken()
 }
 
-func NewProviderClient(cloud clientconfig.Cloud, regionName string, caCert []byte, logger logr.Logger) (*gophercloud.ProviderClient, *clientconfig.ClientOpts, string, error) {
+// NewProviderClient authenticates against the cloud and returns a provider
+// client. requestTimeout limits each OpenStack API request made with the
+// client; zero means no limit.
+func NewProviderClient(cloud clientconfig.Cloud, regionName string, caCert []byte, requestTimeout time.Duration, logger logr.Logger) (*gophercloud.ProviderClient, *clientconfig.ClientOpts, string, error) {
 	clientOpts := new(clientconfig.ClientOpts)
 
 	// We explicitly disable reading auth data from env variables by setting an invalid EnvPrefix.
@@ -290,7 +309,15 @@ func NewProviderClient(cloud clientconfig.Cloud, regionName string, caCert []byt
 		}
 	}
 
-	provider.HTTPClient.Transport = &http.Transport{Proxy: http.ProxyFromEnvironment, TLSClientConfig: config}
+	// Bound every request so an endpoint that stops responding cannot block
+	// the calling reconcile worker indefinitely.
+	provider.HTTPClient.Transport = &http.Transport{
+		Proxy:               http.ProxyFromEnvironment,
+		DialContext:         (&net.Dialer{Timeout: openStackDialTimeout}).DialContext,
+		TLSHandshakeTimeout: openStackTLSHandshakeTimeout,
+		TLSClientConfig:     config,
+	}
+	provider.HTTPClient.Timeout = requestTimeout
 	if klog.V(5).Enabled() {
 		provider.HTTPClient.Transport = &osclient.RoundTripper{
 			Rt:     provider.HTTPClient.Transport,
