@@ -31722,6 +31722,13 @@ func schema_cluster_api_api_core_v1beta1_MachineStatus(ref common.ReferenceCallb
 							Ref:         ref(v1.NodeSystemInfo{}.OpenAPIModelName()),
 						},
 					},
+					"version": {
+						SchemaProps: spec.SchemaProps{
+							Description: "version is the Kubernetes version of the Machine. It is identical to the Node's status.nodeInfo.kubeletVersion field.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
 					"lastUpdated": {
 						SchemaProps: spec.SchemaProps{
 							Description: "lastUpdated identifies when the phase of the Machine last transitioned.",
@@ -37062,7 +37069,7 @@ func schema_cluster_api_api_core_v1beta2_MachineDrainRuleDrainConfig(ref common.
 				Properties: map[string]spec.Schema{
 					"behavior": {
 						SchemaProps: spec.SchemaProps{
-							Description: "behavior defines the drain behavior. Can be either \"Drain\", \"Skip\", or \"WaitCompleted\". \"Drain\" means that the Pods to which this MachineDrainRule applies will be drained. If behavior is set to \"Drain\" the order in which Pods are drained can be configured with the order field. When draining Pods of a Node the Pods will be grouped by order and one group after another will be drained (by increasing order). Cluster API will wait until all Pods of a group are terminated / removed from the Node before starting with the next group. \"Skip\" means that the Pods to which this MachineDrainRule applies will be skipped during drain. \"WaitCompleted\" means that the pods to which this MachineDrainRule applies will never be evicted and we wait for them to be completed, it is enforced that pods marked with this behavior always have Order=0.",
+							Description: "behavior defines the drain behavior. Can be either \"Drain\", \"Skip\", or \"WaitCompleted\". \"Drain\" means that the Pods to which this MachineDrainRule applies will be drained. If behavior is set to \"Drain\" the order in which Pods are drained can be configured with the order field. When draining Pods of a Node the Pods will be grouped by order and one group after another will be drained (by increasing order). Cluster API will wait until all Pods of a group are terminated / removed from the Node before starting with the next group. \"Skip\" means that the Pods to which this MachineDrainRule applies will be skipped during drain. \"WaitCompleted\" means that the pods to which this MachineDrainRule applies will never be evicted and we wait for them to be completed (i.e. Pod phase Succeeded or Failed, or Pod removed from the Node), it is enforced that pods marked with this behavior always have Order=0.",
 							Type:        []string{"string"},
 							Format:      "",
 						},
@@ -39219,6 +39226,13 @@ func schema_cluster_api_api_core_v1beta2_MachineStatus(ref common.ReferenceCallb
 						SchemaProps: spec.SchemaProps{
 							Description: "nodeInfo is a set of ids/uuids to uniquely identify the node. More info: https://kubernetes.io/docs/concepts/nodes/node/#info",
 							Ref:         ref(v1.NodeSystemInfo{}.OpenAPIModelName()),
+						},
+					},
+					"version": {
+						SchemaProps: spec.SchemaProps{
+							Description: "version is the Kubernetes version of the Machine. It is identical to the Node's status.nodeInfo.kubeletVersion field.",
+							Type:        []string{"string"},
+							Format:      "",
 						},
 					},
 					"lastUpdated": {
