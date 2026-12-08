@@ -31,6 +31,13 @@ updates:
     day: "monday"
   target-branch: main
   groups:
+    # The CAPI go modules (core, api, test) are released together and must be bumped together.
+    # This group is listed first so that it takes precedence over the catch-all group below.
+    cluster-api:
+      patterns:
+      - "sigs.k8s.io/cluster-api"
+      - "sigs.k8s.io/cluster-api/*"
+      update-types: ["patch", "minor"]
     all-go-mod-patch-and-minor:
       patterns: ["*"]
       update-types: ["patch", "minor"]
@@ -81,6 +88,13 @@ updates:
     day: "monday"
   target-branch: release-0.15
   groups:
+    # The CAPI go modules (core, api, test) are released together and must be bumped together.
+    # This group is listed first so that it takes precedence over the catch-all group below.
+    cluster-api:
+      patterns:
+      - "sigs.k8s.io/cluster-api"
+      - "sigs.k8s.io/cluster-api/*"
+      update-types: ["patch", "minor"]
     all-go-mod-patch-and-minor:
       patterns: ["*"]
       update-types: ["patch", "minor"]
@@ -133,6 +147,13 @@ updates:
     day: "monday"
   target-branch: release-0.14
   groups:
+    # The CAPI go modules (core, api, test) are released together and must be bumped together.
+    # This group is listed first so that it takes precedence over the catch-all group below.
+    cluster-api:
+      patterns:
+      - "sigs.k8s.io/cluster-api"
+      - "sigs.k8s.io/cluster-api/*"
+      update-types: ["patch", "minor"]
     all-go-mod-patch-and-minor:
       patterns: ["*"]
       update-types: ["patch", "minor"]
