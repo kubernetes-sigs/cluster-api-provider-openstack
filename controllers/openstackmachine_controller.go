@@ -34,9 +34,9 @@ import (
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	ipamv1 "sigs.k8s.io/cluster-api/api/ipam/v1beta2"
 	"sigs.k8s.io/cluster-api/util"
-	"sigs.k8s.io/cluster-api/util/annotations"
 	conditions "sigs.k8s.io/cluster-api/util/conditions"
 	"sigs.k8s.io/cluster-api/util/patch"
+	"sigs.k8s.io/cluster-api/util/paused"
 	"sigs.k8s.io/cluster-api/util/predicates"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/builder"
@@ -120,9 +120,37 @@ func (r *OpenStackMachineReconciler) Reconcile(ctx context.Context, req ctrl.Req
 
 	log = log.WithValues("Cluster", klog.KObj(cluster))
 
-	if annotations.IsPaused(cluster, openStackMachine) {
+	// Initialize the patch helper
+	patchHelper, err := patch.NewHelper(openStackMachine, r.Client)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+
+	// Always patch the openStackMachine when exiting this function so we can persist any OpenStackMachine changes.
+	defer func() {
+		if err := patchMachine(ctx, patchHelper, openStackMachine, machine); err != nil {
+			result = ctrl.Result{}
+			reterr = kerrors.NewAggregate([]error{reterr, err})
+		}
+	}()
+
+	// Conditions written by CAPO < 0.15 may lack a reason, which makes patching the status fail.
+	// This must happen after creating the patch helper so the fix is included in the patch.
+	// If updated, requeue so that later the paused condition can be set normally.
+	if controllers.EnsureConditionReasons(openStackMachine) {
+		return ctrl.Result{RequeueAfter: controllers.ReconcilingRetryTime}, nil
+	}
+
+	isPaused, requeue, err := paused.EnsurePausedCondition(ctx, r.Client, cluster, openStackMachine)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	if isPaused {
 		log.Info("OpenStackMachine or linked Cluster is marked as paused. Won't reconcile")
 		return ctrl.Result{}, nil
+	}
+	if requeue {
+		return ctrl.Result{RequeueAfter: controllers.ReconcilingRetryTime}, nil
 	}
 
 	infraCluster, err := controllers.GetInfraCluster(ctx, r.Client, cluster)
@@ -135,24 +163,6 @@ func (r *OpenStackMachineReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	}
 
 	log = log.WithValues("OpenStackCluster", klog.KObj(infraCluster))
-
-	// Initialize the patch helper
-	patchHelper, err := patch.NewHelper(openStackMachine, r.Client)
-	if err != nil {
-		return ctrl.Result{}, err
-	}
-
-	// Conditions written by CAPO < 0.15 may lack a reason, which makes patching the status fail.
-	// This must happen after creating the patch helper so the fix is included in the patch.
-	controllers.EnsureConditionReasons(openStackMachine)
-
-	// Always patch the openStackMachine when exiting this function so we can persist any OpenStackMachine changes.
-	defer func() {
-		if err := patchMachine(ctx, patchHelper, openStackMachine, machine); err != nil {
-			result = ctrl.Result{}
-			reterr = kerrors.NewAggregate([]error{reterr, err})
-		}
-	}()
 
 	clientScope, err := r.ScopeFactory.NewClientScopeFromObject(ctx, r.Client, r.CaCertificates, log, openStackMachine, infraCluster)
 	if err != nil {
@@ -206,7 +216,7 @@ func (r *OpenStackMachineReconciler) SetupWithManager(ctx context.Context, mgr c
 			&clusterv1.Machine{},
 			handler.EnqueueRequestsFromMapFunc(util.MachineToInfrastructureMapFunc(infrav1.SchemeGroupVersion.WithKind("OpenStackMachine"))),
 		).
-		WithEventFilter(predicates.ResourceNotPausedAndHasFilterLabel(mgr.GetScheme(), ctrl.LoggerFrom(ctx), r.WatchFilterValue)).
+		WithEventFilter(predicates.ResourceHasFilterLabel(mgr.GetScheme(), ctrl.LoggerFrom(ctx), r.WatchFilterValue)).
 		Watches(
 			&clusterv1.Cluster{},
 			handler.EnqueueRequestsFromMapFunc(r.requeueOpenStackMachinesForUnpausedCluster(ctx)),

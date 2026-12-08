@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/go-logr/logr"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -30,13 +31,15 @@ import (
 	"k8s.io/klog/v2"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	"sigs.k8s.io/cluster-api/util"
-	"sigs.k8s.io/cluster-api/util/annotations"
 	conditions "sigs.k8s.io/cluster-api/util/conditions"
 	"sigs.k8s.io/cluster-api/util/patch"
+	"sigs.k8s.io/cluster-api/util/paused"
 	"sigs.k8s.io/cluster-api/util/predicates"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller"
+	"sigs.k8s.io/controller-runtime/pkg/handler"
 
 	infrav1alpha1 "sigs.k8s.io/cluster-api-provider-openstack/api/v1alpha1"
 	infrav1 "sigs.k8s.io/cluster-api-provider-openstack/api/v1beta2"
@@ -112,9 +115,16 @@ func (r *OpenStackMachineTemplateReconciler) Reconcile(ctx context.Context, req 
 
 	log = log.WithValues("Cluster", klog.KObj(cluster))
 
-	if annotations.IsPaused(cluster, openStackMachineTemplate) {
+	isPaused, requeue, err := paused.EnsurePausedCondition(ctx, r.Client, cluster, openStackMachineTemplate)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	if isPaused {
 		log.Info("OpenStackMachineTemplate or linked Cluster is marked as paused. Won't reconcile")
 		return ctrl.Result{}, nil
+	}
+	if requeue {
+		return ctrl.Result{RequeueAfter: controllers.ReconcilingRetryTime}, nil
 	}
 
 	infraCluster, err := controllers.GetInfraCluster(ctx, r.Client, cluster)
@@ -134,7 +144,7 @@ func (r *OpenStackMachineTemplateReconciler) Reconcile(ctx context.Context, req 
 		return ctrl.Result{}, err
 	}
 
-	// Always patch the openStackMachine when exiting this function so we can persist any OpenStackMachineTemplate changes.
+	// Always patch the openStackMachineTemplate when exiting this function so we can persist any OpenStackMachineTemplate changes.
 	defer func() {
 		if err := patchHelper.Patch(ctx, openStackMachineTemplate); err != nil {
 			log.Error(err, "Failed to patch OpenStackMachineTemplate after reconciliation")
@@ -412,6 +422,53 @@ func (r *OpenStackMachineTemplateReconciler) SetupWithManager(ctx context.Contex
 	return ctrl.NewControllerManagedBy(mgr).
 		WithOptions(options).
 		For(&infrav1.OpenStackMachineTemplate{}).
-		WithEventFilter(predicates.ResourceNotPausedAndHasFilterLabel(mgr.GetScheme(), log, r.WatchFilterValue)).
+		Watches(
+			&clusterv1.Cluster{},
+			handler.EnqueueRequestsFromMapFunc(r.requeueOpenStackMachineTemplatesForCluster(ctx)),
+			builder.WithPredicates(predicates.ClusterPausedTransitions(mgr.GetScheme(), log)),
+		).
+		WithEventFilter(predicates.ResourceHasFilterLabel(mgr.GetScheme(), log, r.WatchFilterValue)).
 		Complete(r)
+}
+
+func (r *OpenStackMachineTemplateReconciler) requeueOpenStackMachineTemplatesForCluster(ctx context.Context) handler.MapFunc {
+	log := ctrl.LoggerFrom(ctx)
+	return func(ctx context.Context, o client.Object) []ctrl.Request {
+		c, ok := o.(*clusterv1.Cluster)
+		if !ok {
+			panic(fmt.Sprintf("Expected a Cluster but got a %T", o))
+		}
+
+		log := log.WithValues("objectMapper", "clusterToOpenStackMachineTemplate", "namespace", c.Namespace, "cluster", c.Name)
+
+		// Don't handle deleted clusters
+		if !c.DeletionTimestamp.IsZero() {
+			log.V(4).Info("Cluster has a deletion timestamp, skipping mapping.")
+			return nil
+		}
+
+		return r.requestsForCluster(ctx, log, c)
+	}
+}
+
+func (r *OpenStackMachineTemplateReconciler) requestsForCluster(ctx context.Context, log logr.Logger, cluster *clusterv1.Cluster) []ctrl.Request {
+	tplList := &infrav1.OpenStackMachineTemplateList{}
+	if err := r.Client.List(ctx, tplList, client.InNamespace(cluster.Namespace)); err != nil {
+		log.Error(err, "Failed to get owned OpenStackMachineTemplates, skipping mapping.")
+		return nil
+	}
+
+	clusterGK := clusterv1.GroupVersion.WithKind("Cluster").GroupKind()
+
+	result := make([]ctrl.Request, 0, len(tplList.Items))
+	for _, m := range tplList.Items {
+		if !util.IsOwnedByObject(&m, cluster, clusterGK) {
+			continue
+		}
+
+		req := ctrl.Request{NamespacedName: client.ObjectKey{Namespace: m.Namespace, Name: m.Name}}
+		result = append(result, req)
+		log.V(5).Info("Queueing OpenStackMachineTemplate for reconciliation", "request", req)
+	}
+	return result
 }

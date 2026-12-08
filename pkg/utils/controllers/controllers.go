@@ -20,6 +20,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"time"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
@@ -28,6 +29,9 @@ import (
 
 	infrav1 "sigs.k8s.io/cluster-api-provider-openstack/api/v1beta2"
 )
+
+// ReconcilingRetryTime defines the time before retrying reconciliation.
+const ReconcilingRetryTime = time.Second * 10
 
 // ValidateSubnets validates that all subnet CIDRs are parseable.
 // Multiple subnets of the same IP version are allowed; use PrimarySubnet to
