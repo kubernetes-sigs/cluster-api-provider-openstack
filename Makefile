@@ -27,7 +27,7 @@ unexport GOPATH
 TRACE ?= 0
 
 # Go
-GO_VERSION ?= 1.27.4
+GO_VERSION ?= 1.27.5
 
 # Ensure correct toolchain is used
 GOTOOLCHAIN = go$(GO_VERSION)
