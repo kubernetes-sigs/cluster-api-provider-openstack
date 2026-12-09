@@ -136,13 +136,34 @@ func (f *providerScopeFactory) NewClientScopeFromObject(ctx context.Context, ctr
 	return NewCachedProviderScope(f.clientCache, cloud, identityRef.Region, caCert, logger)
 }
 
-func getScopeCacheKey(cloud clientconfig.Cloud) (string, error) {
-	key, err := computeSpewHash(cloud)
+// scopeCacheKeyInput holds every input that changes the provider client built
+// by NewProviderScope. Cached scopes may only be shared when all of them match.
+type scopeCacheKeyInput struct {
+	Cloud      clientconfig.Cloud
+	RegionName string
+	CACert     string
+}
+
+func getScopeCacheKey(cloud clientconfig.Cloud, regionName string, caCert []byte) (string, error) {
+	key, err := computeSpewHash(scopeCacheKeyInput{
+		Cloud:      cloud,
+		RegionName: effectiveRegion(cloud, regionName),
+		CACert:     string(caCert),
+	})
 	if err != nil {
 		return "", err
 	}
 
 	return fmt.Sprintf("%d", key), nil
+}
+
+// effectiveRegion returns the region a provider client uses: regionName, or the
+// clouds.yaml region when regionName is empty.
+func effectiveRegion(cloud clientconfig.Cloud, regionName string) string {
+	if regionName == "" {
+		return cloud.RegionName
+	}
+	return regionName
 }
 
 type providerScope struct {
@@ -165,7 +186,7 @@ func NewProviderScope(cloud clientconfig.Cloud, regionName string, caCert []byte
 }
 
 func NewCachedProviderScope(cache *cache.LRUExpireCache, cloud clientconfig.Cloud, regionName string, caCert []byte, logger logr.Logger) (Scope, error) {
-	key, err := getScopeCacheKey(cloud)
+	key, err := getScopeCacheKey(cloud, regionName, caCert)
 	if err != nil {
 		return nil, fmt.Errorf("compute cloud config cache key: %w", err)
 	}
@@ -231,9 +252,7 @@ func NewProviderClient(cloud clientconfig.Cloud, regionName string, caCert []byt
 	// By doing this, we make sure that the data from clouds.yaml is enough to authenticate.
 	// For more information: https://github.com/gophercloud/utils/v2/blob/8677e053dcf1f05d0fa0a616094aace04690eb94/openstack/clientconfig/requests.go#L508
 	clientOpts.EnvPrefix = "NO_ENV_VARIABLES_"
-	if regionName == "" {
-		regionName = cloud.RegionName
-	}
+	regionName = effectiveRegion(cloud, regionName)
 	if cloud.AuthInfo != nil {
 		clientOpts.AuthInfo = cloud.AuthInfo
 		clientOpts.AuthType = cloud.AuthType
