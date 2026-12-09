@@ -86,7 +86,7 @@ The image can be referenced by exposing it as an environment variable `OPENSTACK
 
 ### Ignition based images
 
-Some OS like [Fedora CoreOS](https://getfedora.org/en/coreos) or [Flatcar](https://www.flatcar.org/) do not use cloud-init but [Ignition](https://coreos.github.io/ignition/) to provision the instance. You need to enable the [Ignition experimental feature](https://cluster-api.sigs.k8s.io/tasks/experimental-features/ignition.html): `export EXP_KUBEADM_BOOTSTRAP_FORMAT_IGNITION=true`
+Some OS like [Fedora CoreOS](https://getfedora.org/en/coreos) or [Flatcar](https://www.flatcar.org/) do not use cloud-init but [Ignition](https://coreos.github.io/ignition/) to provision the instance. You need to enable the [Ignition experimental feature](https://cluster-api.sigs.k8s.io/user/guide/configuration/bootstrap/kubeadm-bootstrap/ignition.html): `export EXP_KUBEADM_BOOTSTRAP_FORMAT_IGNITION=true`
 
 Flatcar comes in two [flavor][flavor] variants:
 * `flatcar`
@@ -138,7 +138,7 @@ manage some OpenStack resources. ORC is a separate project and is not part of CA
 To install ORC, run the following command:
 
 ```bash
-ORC_VERSION=v2.0.3
+ORC_VERSION=v2.6.0
 kubectl apply -f "https://github.com/k-orc/openstack-resource-controller/releases/download/${ORC_VERSION}/install.yaml"
 ```
 
@@ -821,7 +821,7 @@ nonha   nonha     true    2e2a2fad-28c0-4159-8898-c0a2241a86a7   53cb77ab-86a6-4
 ```
 
 [external-cloud-provider]: https://cluster-api-openstack.sigs.k8s.io/topics/external-cloud-provider.html
-[flavor]: https://cluster-api.sigs.k8s.io/clusterctl/commands/generate-cluster.html?#flavors
+[flavor]: https://cluster-api.sigs.k8s.io/reference/clusterctl/commands/generate-cluster.html#flavors
 [image-builder]: https://image-builder.sigs.k8s.io/capi/providers/openstack.html
 [kured]: https://github.com/kubereboot/kured
 [systemd-sysext]: https://www.flatcar.org/docs/latest/provisioning/sysext/
