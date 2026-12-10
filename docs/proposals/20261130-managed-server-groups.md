@@ -303,29 +303,6 @@ In the ORC section of the same page:
 
 ## Risks and Mitigations
 
-**Hard anti-affinity can block rollouts.** A rollout with surge needs
-one more host than the number of replicas. With `anti-affinity`,
-Nova's `ServerGroupAntiAffinityFilter` rejects any host that already
-has a member (or `maxServerPerHost` members). If no host is left, the
-server goes to `ERROR` with "No valid host was found" and the
-rollout stalls. The soft policies only weigh hosts, so they never
-fail scheduling for this reason.
-
-Mitigation: document the host requirement and recommend
-`soft-anti-affinity` or `maxServerPerHost` where hosts are limited.
-
-**The ORC object is deleted while the cluster still uses it.** New
-machines wait for an object that won't come back. With the default
-`onDelete: delete`, ORC also deletes the server group in OpenStack.
-Nova allows this even when the group has members: existing servers
-keep running, but they are no longer in any group. Servers that
-already resolved the ID but weren't created yet fail, because Nova
-can't find the group.
-
-Mitigation: document `onDelete: detach`, and deleting the server
-group only after the cluster is gone. ORC itself doesn't block this
-case: its `Server` controller has no deletion guard on `ServerGroup`.
-
 **Credentials point to another project.** Server groups belong to a
 project, and Nova only finds groups from the caller's own project
 unless the caller is admin. If the ORC object was created with
