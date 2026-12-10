@@ -249,8 +249,8 @@ func (s *Service) DisassociateFloatingIP(ctx context.Context, eventObject runtim
 
 func (s *Service) waitForFloatingIP(ctx context.Context, id, target string) error {
 	s.scope.Logger().Info("Waiting for floating IP", "ID", id, "status", target)
-	return wait.ExponentialBackoff(backoff, func() (bool, error) {
-		fip, err := s.client.GetFloatingIP(ctx, id)
+	return wait.ExponentialBackoffWithContext(ctx, backoff, func(pollCtx context.Context) (bool, error) {
+		fip, err := s.client.GetFloatingIP(pollCtx, id)
 		if err != nil {
 			return false, err
 		}

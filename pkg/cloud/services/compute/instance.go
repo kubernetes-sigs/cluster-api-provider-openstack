@@ -204,8 +204,8 @@ func (s *Service) getOrCreateVolume(ctx context.Context, eventObject runtime.Obj
 }
 
 func (s *Service) waitForVolume(ctx context.Context, volumeID string, timeout time.Duration, retryInterval time.Duration) error {
-	return wait.PollUntilContextTimeout(ctx, retryInterval, timeout, true, func(_ context.Context) (bool, error) {
-		volume, err := s.getVolumeClient().GetVolume(ctx, volumeID)
+	return wait.PollUntilContextTimeout(ctx, retryInterval, timeout, true, func(pollCtx context.Context) (bool, error) {
+		volume, err := s.getVolumeClient().GetVolume(pollCtx, volumeID)
 		if err != nil {
 			if capoerrors.IsRetryable(err) {
 				return false, nil
@@ -501,8 +501,8 @@ func (s *Service) DeleteInstance(ctx context.Context, eventObject runtime.Object
 		return err
 	}
 
-	err = wait.PollUntilContextTimeout(ctx, retryIntervalInstanceStatus, timeoutInstanceDelete, true, func(_ context.Context) (bool, error) {
-		i, err := s.GetInstanceStatus(ctx, instance.ID)
+	err = wait.PollUntilContextTimeout(ctx, retryIntervalInstanceStatus, timeoutInstanceDelete, true, func(pollCtx context.Context) (bool, error) {
+		i, err := s.GetInstanceStatus(pollCtx, instance.ID)
 		if err != nil {
 			return false, err
 		}

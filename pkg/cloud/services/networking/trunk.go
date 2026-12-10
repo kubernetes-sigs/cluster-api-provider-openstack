@@ -126,8 +126,8 @@ func (s *Service) DeleteTrunk(ctx context.Context, eventObject runtime.Object, p
 		return nil
 	}
 	// Delete sub-ports if trunk is associated with sub-ports
-	err = wait.PollUntilContextTimeout(ctx, retryIntervalSubportDelete, timeoutTrunkDelete, true, func(_ context.Context) (bool, error) {
-		if err := s.RemoveTrunkSubports(ctx, trunkInfo[0].ID); err != nil {
+	err = wait.PollUntilContextTimeout(ctx, retryIntervalSubportDelete, timeoutTrunkDelete, true, func(pollCtx context.Context) (bool, error) {
+		if err := s.RemoveTrunkSubports(pollCtx, trunkInfo[0].ID); err != nil {
 			if capoerrors.IsNotFound(err) || capoerrors.IsConflict(err) || capoerrors.IsRetryable(err) {
 				return false, nil
 			}
@@ -142,8 +142,8 @@ func (s *Service) DeleteTrunk(ctx context.Context, eventObject runtime.Object, p
 
 	record.Eventf(eventObject, "SuccessfulRemoveTrunkSubports", "Removed trunk sub ports %s with id %s", trunkInfo[0].Name, trunkInfo[0].ID)
 
-	err = wait.PollUntilContextTimeout(ctx, retryIntervalTrunkDelete, timeoutTrunkDelete, true, func(_ context.Context) (bool, error) {
-		if err := s.client.DeleteTrunk(ctx, trunkInfo[0].ID); err != nil {
+	err = wait.PollUntilContextTimeout(ctx, retryIntervalTrunkDelete, timeoutTrunkDelete, true, func(pollCtx context.Context) (bool, error) {
+		if err := s.client.DeleteTrunk(pollCtx, trunkInfo[0].ID); err != nil {
 			if capoerrors.IsNotFound(err) {
 				record.Eventf(eventObject, "SuccessfulDeleteTrunk", "Trunk %s with id %s did not exist", trunkInfo[0].Name, trunkInfo[0].ID)
 				return true, nil

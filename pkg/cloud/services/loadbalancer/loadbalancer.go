@@ -965,9 +965,9 @@ func (s *Service) waitForLoadBalancerActive(ctx context.Context, id string) (*lo
 	var lb *loadbalancers.LoadBalancer
 
 	s.scope.Logger().V(3).Info("Waiting for load balancer", "id", id, "targetStatus", "ACTIVE")
-	err := wait.ExponentialBackoff(backoff, func() (bool, error) {
+	err := wait.ExponentialBackoffWithContext(ctx, backoff, func(pollCtx context.Context) (bool, error) {
 		var err error
-		lb, err = s.loadbalancerClient.GetLoadBalancer(ctx, id)
+		lb, err = s.loadbalancerClient.GetLoadBalancer(pollCtx, id)
 		if err != nil {
 			return false, err
 		}
@@ -984,9 +984,9 @@ func (s *Service) waitForPoolMemberActive(ctx context.Context, poolID, memberID 
 	var member *pools.Member
 
 	s.scope.Logger().V(3).Info("Waiting for pool member", "poolID", poolID, "memberID", memberID, "targetStatus", "ACTIVE")
-	err := wait.ExponentialBackoff(backoff, func() (bool, error) {
+	err := wait.ExponentialBackoffWithContext(ctx, backoff, func(pollCtx context.Context) (bool, error) {
 		var err error
-		member, err = s.loadbalancerClient.GetPoolMember(ctx, poolID, memberID)
+		member, err = s.loadbalancerClient.GetPoolMember(pollCtx, poolID, memberID)
 		if err != nil {
 			return false, err
 		}
@@ -1000,8 +1000,8 @@ func (s *Service) waitForPoolMemberActive(ctx context.Context, poolID, memberID 
 
 func (s *Service) waitForListener(ctx context.Context, id, target string) error {
 	s.scope.Logger().V(3).Info("Waiting for load balancer listener", "id", id, "targetStatus", target)
-	return wait.ExponentialBackoff(backoff, func() (bool, error) {
-		_, err := s.loadbalancerClient.GetListener(ctx, id)
+	return wait.ExponentialBackoffWithContext(ctx, backoff, func(pollCtx context.Context) (bool, error) {
+		_, err := s.loadbalancerClient.GetListener(pollCtx, id)
 		if err != nil {
 			return false, err
 		}

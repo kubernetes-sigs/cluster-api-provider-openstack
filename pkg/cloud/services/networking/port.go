@@ -345,8 +345,8 @@ func getPortProfile(p *infrav1.BindingProfile, usePortTrustedVIF bool) map[strin
 // DeletePort deletes the Neutron port with the given ID.
 func (s *Service) DeletePort(ctx context.Context, eventObject runtime.Object, portID string) error {
 	var err error
-	err = wait.PollUntilContextTimeout(ctx, retryIntervalPortDelete, timeoutPortDelete, true, func(_ context.Context) (bool, error) {
-		err = s.client.DeletePort(ctx, portID)
+	err = wait.PollUntilContextTimeout(ctx, retryIntervalPortDelete, timeoutPortDelete, true, func(pollCtx context.Context) (bool, error) {
+		err = s.client.DeletePort(pollCtx, portID)
 		if err != nil {
 			if capoerrors.IsNotFound(err) {
 				record.Eventf(eventObject, "SuccessfulDeletePort", "Port with id %d did not exist", portID)
