@@ -17,6 +17,7 @@ limitations under the License.
 package controllers
 
 import (
+	"context"
 	"fmt"
 	"reflect"
 	"testing"
@@ -1556,8 +1557,8 @@ var _ = Describe("OpenStackCluster controller", func() {
 		Expect(conditions.IsTrue(testCluster, infrav1.SecurityGroupsReadyCondition)).To(BeTrue())
 	})
 
-	It("should stop reconciling and set the paused condition when the cluster is paused", func() {
-		ctx := logr.NewContext(ctx, GinkgoLogr)
+	It("should stop reconciling and set the paused condition when the cluster is paused", func(ctx context.Context) {
+		ctx = logr.NewContext(ctx, GinkgoLogr)
 
 		capiCluster.Spec.Paused = new(true)
 		Expect(k8sClient.Create(ctx, capiCluster)).To(BeNil())
@@ -1583,8 +1584,8 @@ var _ = Describe("OpenStackCluster controller", func() {
 		Expect(condition.Message).To(ContainSubstring("Cluster spec.paused is set to true"))
 	})
 
-	It("should stop reconciling and set the paused condition when the openstack cluster has the paused annotation", func() {
-		ctx := logr.NewContext(ctx, GinkgoLogr)
+	It("should stop reconciling and set the paused condition when the openstack cluster has the paused annotation", func(ctx context.Context) {
+		ctx = logr.NewContext(ctx, GinkgoLogr)
 
 		Expect(k8sClient.Create(ctx, capiCluster)).To(BeNil())
 
@@ -1615,8 +1616,8 @@ var _ = Describe("OpenStackCluster controller", func() {
 		Expect(condition.Message).To(ContainSubstring("has the cluster.x-k8s.io/paused annotation"))
 	})
 
-	It("should set the paused condition with NotPaused when cluster or OpenStackCluster is not paused", func() {
-		ctx := logr.NewContext(ctx, GinkgoLogr)
+	It("should set the paused condition with NotPaused when cluster or OpenStackCluster is not paused", func(ctx context.Context) {
+		ctx = logr.NewContext(ctx, GinkgoLogr)
 
 		Expect(k8sClient.Create(ctx, capiCluster)).To(BeNil())
 		Expect(k8sClient.Create(ctx, testCluster)).To(BeNil())

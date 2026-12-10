@@ -1308,8 +1308,8 @@ var _ = Describe("OpenStackServer controller", func() {
 		Expect(condition.Message).To(ContainSubstring("Failed to create OpenStack client scope"))
 	})
 
-	It("should stop reconciling and set the paused condition when the cluster is paused", func() {
-		ctx := logr.NewContext(ctx, GinkgoLogr)
+	It("should stop reconciling and set the paused condition when the cluster is paused", func(ctx context.Context) {
+		ctx = logr.NewContext(ctx, GinkgoLogr)
 		testCluster.Spec.Paused = new(true)
 		Expect(k8sClient.Update(ctx, testCluster)).To(BeNil())
 		Expect(k8sClient.Create(ctx, testServer)).To(BeNil())
@@ -1334,8 +1334,8 @@ var _ = Describe("OpenStackServer controller", func() {
 		Expect(condition.Message).To(ContainSubstring("Cluster spec.paused is set to true"))
 	})
 
-	It("should stop reconciling and set the paused condition when the openstack server has the paused annotation", func() {
-		ctx := logr.NewContext(ctx, GinkgoLogr)
+	It("should stop reconciling and set the paused condition when the openstack server has the paused annotation", func(ctx context.Context) {
+		ctx = logr.NewContext(ctx, GinkgoLogr)
 		if testServer.Annotations == nil {
 			testServer.Annotations = map[string]string{}
 		}
@@ -1363,8 +1363,8 @@ var _ = Describe("OpenStackServer controller", func() {
 		Expect(condition.Message).To(ContainSubstring("has the cluster.x-k8s.io/paused annotation"))
 	})
 
-	It("should set the paused condition with NotPaused when cluster or OpenStackServer is not paused", func() {
-		ctx := logr.NewContext(ctx, GinkgoLogr)
+	It("should set the paused condition with NotPaused when cluster or OpenStackServer is not paused", func(ctx context.Context) {
+		ctx = logr.NewContext(ctx, GinkgoLogr)
 		Expect(k8sClient.Create(ctx, testServer)).To(BeNil())
 
 		req := reconcile.Request{
