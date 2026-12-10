@@ -137,8 +137,8 @@ func Debugf(debug bool, format string, a ...interface{}) {
 }
 
 // LoadE2EConfig loads the e2econfig from the specified path.
-func LoadE2EConfig(configPath string) *clusterctl.E2EConfig {
-	config := clusterctl.LoadE2EConfig(context.TODO(), clusterctl.LoadE2EConfigInput{ConfigPath: configPath})
+func LoadE2EConfig(ctx context.Context, configPath string) *clusterctl.E2EConfig {
+	config := clusterctl.LoadE2EConfig(ctx, clusterctl.LoadE2EConfigInput{ConfigPath: configPath})
 	Expect(config).ToNot(BeNil(), "Failed to load E2E config from %s", configPath)
 	return config
 }
@@ -198,7 +198,7 @@ func (o OpenStackLogCollector) CollectMachineLog(ctx context.Context, management
 	}
 	providerID := getIDFromProviderID(m.Spec.ProviderID)
 
-	consolLog, err := GetOpenStackServerConsoleLog(o.E2EContext, providerID)
+	consolLog, err := GetOpenStackServerConsoleLog(ctx, o.E2EContext, providerID)
 	if err != nil {
 		return fmt.Errorf("error getting console log for machine: %s", err)
 	}
@@ -218,7 +218,7 @@ func (o OpenStackLogCollector) CollectMachineLog(ctx context.Context, management
 	}
 	ip := m.Status.Addresses[0].Address
 
-	srv, err := GetOpenStackServerWithIP(o.E2EContext, providerID, openStackCluster)
+	srv, err := GetOpenStackServerWithIP(ctx, o.E2EContext, providerID, openStackCluster)
 	if err != nil {
 		return fmt.Errorf("error getting OpenStack server: %w", err)
 	}

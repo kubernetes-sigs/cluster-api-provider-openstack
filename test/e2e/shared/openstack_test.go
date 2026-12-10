@@ -19,7 +19,6 @@ limitations under the License.
 package e2eshared
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"testing"
@@ -40,7 +39,7 @@ func Test_dumpOpenStackClusters(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	dumpOpenStack(context.TODO(), &E2EContext{
+	dumpOpenStack(t.Context(), &E2EContext{
 		E2EConfig: &clusterctl.E2EConfig{
 			Variables: map[string]string{
 				OpenStackCloudYAMLFile: fmt.Sprintf("%s/../../../clouds.yaml", currentDir),

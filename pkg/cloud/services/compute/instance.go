@@ -106,7 +106,7 @@ func (s *Service) createInstanceImpl(ctx context.Context, eventObject runtime.Ob
 		}
 	}
 
-	compute := s.getComputeClient()
+	compute := s.getComputeClient(ctx)
 	if requiresTagging(instanceSpec) {
 		s.scope.Logger().V(4).Info("Tagging support is required for creating this Openstack instance")
 		computeWithTags, err := compute.WithMicroversion(clients.NovaTagging)
@@ -443,7 +443,7 @@ func (s *Service) GetFlavorID(ctx context.Context, flavorParam infrav1.FlavorPar
 		return "", fmt.Errorf("no flavors were found: no name set")
 	}
 
-	allFlavors, err := s.getComputeClient().ListFlavors(ctx)
+	allFlavors, err := s.getComputeClient(ctx).ListFlavors(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -458,7 +458,7 @@ func (s *Service) GetFlavorID(ctx context.Context, flavorParam infrav1.FlavorPar
 }
 
 func (s *Service) GetFlavor(ctx context.Context, flavorID string) (*flavors.Flavor, error) {
-	return s.getComputeClient().GetFlavor(ctx, flavorID)
+	return s.getComputeClient(ctx).GetFlavor(ctx, flavorID)
 }
 
 func (s *Service) GetImageDetails(ctx context.Context, imageID string) (*images.Image, error) {
@@ -491,7 +491,7 @@ func (s *Service) GetManagementPort(ctx context.Context, openStackCluster *infra
 func (s *Service) DeleteInstance(ctx context.Context, eventObject runtime.Object, instanceStatus *InstanceStatus) error {
 	instance := instanceStatus.InstanceIdentifier()
 
-	err := s.getComputeClient().DeleteServer(ctx, instance.ID)
+	err := s.getComputeClient(ctx).DeleteServer(ctx, instance.ID)
 	if err != nil {
 		if capoerrors.IsNotFound(err) {
 			record.Eventf(eventObject, "SuccessfulDeleteServer", "Server %s with id %s did not exist", instance.Name, instance.ID)
@@ -585,7 +585,7 @@ func (s *Service) GetInstanceStatus(ctx context.Context, resourceID string) (ins
 		return nil, fmt.Errorf("resourceId should be specified to get detail")
 	}
 
-	server, err := s.getComputeClient().GetServer(ctx, resourceID)
+	server, err := s.getComputeClient(ctx).GetServer(ctx, resourceID)
 	if err != nil {
 		if capoerrors.IsNotFound(err) {
 			return nil, nil
@@ -609,7 +609,7 @@ func (s *Service) GetInstanceStatusByName(ctx context.Context, eventObject runti
 		listOpts = servers.ListOpts{}
 	}
 
-	serverList, err := s.getComputeClient().ListServers(ctx, listOpts)
+	serverList, err := s.getComputeClient(ctx).ListServers(ctx, listOpts)
 	if err != nil {
 		return nil, fmt.Errorf("get server list: %v", err)
 	}

@@ -19,8 +19,6 @@ limitations under the License.
 package e2e
 
 import (
-	"context"
-
 	. "github.com/onsi/ginkgo/v2"
 	"k8s.io/utils/ptr"
 	capi_e2e "sigs.k8s.io/cluster-api/test/e2e"
@@ -32,7 +30,7 @@ import (
 // Currently marked as PR-blocking to ensure it runs
 // might need to remove it.
 var _ = Describe("Autoscaler on ClusterClass cluster [Autoscaler] [ClusterClass]", func() {
-	capi_e2e.AutoscalerSpec(context.TODO(), func() capi_e2e.AutoscalerSpecInput {
+	capi_e2e.AutoscalerSpec(ctx, func() capi_e2e.AutoscalerSpecInput {
 		infraAPIGroup := infrav1.GroupName
 
 		return capi_e2e.AutoscalerSpecInput{

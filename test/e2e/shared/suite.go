@@ -60,7 +60,7 @@ func Node1BeforeSuite(ctx context.Context, e2eCtx *E2EContext) []byte {
 	templatesDir := path.Join(e2eCtx.Settings.ArtifactFolder, "templates")
 	Expect(os.MkdirAll(templatesDir, 0o750)).To(Succeed(), "Can't create templates folder %q", templatesDir)
 	Logf("Loading the e2e test configuration from %q", e2eCtx.Settings.ConfigPath)
-	e2eCtx.E2EConfig = LoadE2EConfig(e2eCtx.Settings.ConfigPath)
+	e2eCtx.E2EConfig = LoadE2EConfig(ctx, e2eCtx.Settings.ConfigPath)
 
 	Expect(e2eCtx.E2EConfig.MustGetVariable(OpenStackCloudYAMLFile)).To(BeAnExistingFile(), "Invalid test suite argument. Value of environment variable OPENSTACK_CLOUD_YAML_FILE should be an existing file: %s", e2eCtx.E2EConfig.MustGetVariable(OpenStackCloudYAMLFile))
 	Logf("Loading the clouds.yaml from %q", e2eCtx.E2EConfig.MustGetVariable(OpenStackCloudYAMLFile))
@@ -148,13 +148,13 @@ func Node1BeforeSuite(ctx context.Context, e2eCtx *E2EContext) []byte {
 		e2eCtx.E2EConfig.Providers[i].Files = append(e2eCtx.E2EConfig.Providers[i].Files, templates...)
 	}
 
-	ensureSSHKeyPair(e2eCtx)
+	ensureSSHKeyPair(ctx, e2eCtx)
 
 	Logf("Creating a clusterctl local repository into %q", e2eCtx.Settings.ArtifactFolder)
-	e2eCtx.Environment.ClusterctlConfigPath = createClusterctlLocalRepository(e2eCtx.E2EConfig, filepath.Join(e2eCtx.Settings.ArtifactFolder, "repository"))
+	e2eCtx.Environment.ClusterctlConfigPath = createClusterctlLocalRepository(ctx, e2eCtx.E2EConfig, filepath.Join(e2eCtx.Settings.ArtifactFolder, "repository"))
 
 	Logf("Setting up the bootstrap cluster")
-	e2eCtx.Environment.BootstrapClusterProvider, e2eCtx.Environment.BootstrapClusterProxy = setupBootstrapCluster(e2eCtx.E2EConfig, e2eCtx.Environment.Scheme, e2eCtx.Settings.UseExistingCluster)
+	e2eCtx.Environment.BootstrapClusterProvider, e2eCtx.Environment.BootstrapClusterProxy = setupBootstrapCluster(ctx, e2eCtx.E2EConfig, e2eCtx.Environment.Scheme, e2eCtx.Settings.UseExistingCluster)
 
 	Logf("Initializing the bootstrap cluster")
 	initBootstrapCluster(ctx, e2eCtx)
@@ -203,11 +203,11 @@ func AllNodesBeforeSuite(e2eCtx *E2EContext, data []byte) {
 }
 
 // AllNodesAfterSuite is cleanup that runs on all ginkgo parallel nodes after the test suite finishes.
-func AllNodesAfterSuite(e2eCtx *E2EContext) {
+func AllNodesAfterSuite(ctx context.Context, e2eCtx *E2EContext) {
 	Logf("Running AllNodesAfterSuite")
 	defer Logf("Finished AllNodesAfterSuite")
 
-	ctx, cancel := context.WithTimeout(context.TODO(), 5*time.Minute)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 
 	if e2eCtx.Environment.BootstrapClusterProxy == nil {
@@ -221,12 +221,12 @@ func AllNodesAfterSuite(e2eCtx *E2EContext) {
 }
 
 // Node1AfterSuite is cleanup that runs on the first ginkgo node after the test suite finishes.
-func Node1AfterSuite(_ context.Context, e2eCtx *E2EContext) {
+func Node1AfterSuite(ctx context.Context, e2eCtx *E2EContext) {
 	Logf("Running Node1AfterSuite")
 	defer Logf("Finished Node1AfterSuite")
 
 	Logf("Tearing down the management cluster")
 	if !e2eCtx.Settings.SkipCleanup {
-		tearDown(e2eCtx.Environment.BootstrapClusterProvider, e2eCtx.Environment.BootstrapClusterProxy)
+		tearDown(ctx, e2eCtx.Environment.BootstrapClusterProvider, e2eCtx.Environment.BootstrapClusterProxy)
 	}
 }

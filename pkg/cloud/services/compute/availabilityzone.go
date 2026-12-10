@@ -24,7 +24,7 @@ import (
 )
 
 func (s *Service) GetAvailabilityZones(ctx context.Context) ([]availabilityzones.AvailabilityZone, error) {
-	availabilityZoneList, err := s.getComputeClient().ListAvailabilityZones(ctx)
+	availabilityZoneList, err := s.getComputeClient(ctx).ListAvailabilityZones(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error extracting availability zone list: %v", err)
 	}

@@ -19,8 +19,6 @@ limitations under the License.
 package e2e
 
 import (
-	"context"
-
 	. "github.com/onsi/ginkgo/v2"
 	"k8s.io/utils/ptr"
 	capi_e2e "sigs.k8s.io/cluster-api/test/e2e"
@@ -29,7 +27,7 @@ import (
 )
 
 var _ = Describe("ClusterClass with ubuntu image [ClusterClass]", func() {
-	capi_e2e.QuickStartSpec(context.TODO(), func() capi_e2e.QuickStartSpecInput {
+	capi_e2e.QuickStartSpec(ctx, func() capi_e2e.QuickStartSpecInput {
 		return capi_e2e.QuickStartSpecInput{
 			E2EConfig:             e2eCtx.E2EConfig,
 			ClusterctlConfigPath:  e2eCtx.Environment.ClusterctlConfigPath,
@@ -42,7 +40,7 @@ var _ = Describe("ClusterClass with ubuntu image [ClusterClass]", func() {
 })
 
 var _ = Describe("ClusterClass with bastion [ClusterClass]", func() {
-	capi_e2e.QuickStartSpec(context.TODO(), func() capi_e2e.QuickStartSpecInput {
+	capi_e2e.QuickStartSpec(ctx, func() capi_e2e.QuickStartSpecInput {
 		return capi_e2e.QuickStartSpecInput{
 			E2EConfig:             e2eCtx.E2EConfig,
 			ClusterctlConfigPath:  e2eCtx.Environment.ClusterctlConfigPath,

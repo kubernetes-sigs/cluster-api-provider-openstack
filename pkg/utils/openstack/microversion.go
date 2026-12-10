@@ -26,7 +26,7 @@ import (
 )
 
 // GetSupportedMicroversions returns the minimum and maximum microversion that is supported by the ServiceClient Endpoint.
-func GetSupportedMicroversions(client gophercloud.ServiceClient) (string, string, error) {
+func GetSupportedMicroversions(ctx context.Context, client gophercloud.ServiceClient) (string, string, error) {
 	type valueResp struct {
 		ID         string `json:"id"`
 		Status     string `json:"status"`
@@ -38,7 +38,7 @@ func GetSupportedMicroversions(client gophercloud.ServiceClient) (string, string
 		Version valueResp `json:"version"`
 	}
 	var resp response
-	_, err := client.Request(context.TODO(), "GET", client.Endpoint, &gophercloud.RequestOpts{
+	_, err := client.Request(ctx, "GET", client.Endpoint, &gophercloud.RequestOpts{
 		JSONResponse: &resp,
 		OkCodes:      []int{200, 300},
 	})

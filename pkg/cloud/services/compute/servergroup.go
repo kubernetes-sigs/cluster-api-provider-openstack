@@ -48,7 +48,7 @@ func (s *Service) GetServerGroupID(ctx context.Context, serverGroupParam *infrav
 }
 
 func (s *Service) getServerGroupByName(ctx context.Context, serverGroupName string) (*servergroups.ServerGroup, error) {
-	allServerGroups, err := s.getComputeClient().ListServerGroups(ctx)
+	allServerGroups, err := s.getComputeClient(ctx).ListServerGroups(ctx)
 	if err != nil {
 		return nil, err
 	}

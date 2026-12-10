@@ -17,7 +17,6 @@ limitations under the License.
 package webhooks
 
 import (
-	"context"
 	"testing"
 
 	. "github.com/onsi/gomega"
@@ -289,7 +288,7 @@ func TestOpenStackMachineTemplate_ValidateUpdate(t *testing.T) {
 			t.Parallel()
 
 			webhook := &openStackMachineTemplateWebhook{}
-			ctx := admission.NewContextWithRequest(context.Background(), *tt.req)
+			ctx := admission.NewContextWithRequest(t.Context(), *tt.req)
 
 			warn, err := webhook.ValidateUpdate(ctx, tt.oldTemplate, tt.newTemplate)
 			if tt.wantErr {

@@ -83,7 +83,7 @@ type computeClient struct {
 }
 
 // NewComputeClient returns a new compute client.
-func NewComputeClient(providerClient *gophercloud.ProviderClient, providerClientOpts *clientconfig.ClientOpts) (ComputeClient, error) {
+func NewComputeClient(ctx context.Context, providerClient *gophercloud.ProviderClient, providerClientOpts *clientconfig.ClientOpts) (ComputeClient, error) {
 	compute, err := openstack.NewComputeV2(providerClient, gophercloud.EndpointOpts{
 		Region:       providerClientOpts.RegionName,
 		Availability: clientconfig.GetEndpointType(providerClientOpts.EndpointType),
@@ -93,7 +93,7 @@ func NewComputeClient(providerClient *gophercloud.ProviderClient, providerClient
 	}
 
 	// Find the minimum and maximum versions supported by the server
-	serviceMin, serviceMax, err := openstackutil.GetSupportedMicroversions(*compute)
+	serviceMin, serviceMax, err := openstackutil.GetSupportedMicroversions(ctx, *compute)
 	if err != nil {
 		return nil, fmt.Errorf("unable to verify compatible server version: %w", err)
 	}
