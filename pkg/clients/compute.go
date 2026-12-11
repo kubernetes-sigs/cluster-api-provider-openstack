@@ -27,10 +27,10 @@ import (
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/flavors"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servergroups"
 	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/servers"
+	"github.com/gophercloud/gophercloud/v2/openstack/utils"
 	"github.com/gophercloud/utils/v2/openstack/clientconfig"
 
 	"sigs.k8s.io/cluster-api-provider-openstack/pkg/metrics"
-	openstackutil "sigs.k8s.io/cluster-api-provider-openstack/pkg/utils/openstack"
 )
 
 /*
@@ -75,9 +75,8 @@ type ComputeClient interface {
 }
 
 type computeClient struct {
-	client     *gophercloud.ServiceClient
-	minVersion string
-	maxVersion string
+	client        *gophercloud.ServiceClient
+	microversions utils.SupportedMicroversions
 }
 
 // NewComputeClient returns a new compute client.
@@ -91,23 +90,23 @@ func NewComputeClient(providerClient *gophercloud.ProviderClient, providerClient
 	}
 
 	// Find the minimum and maximum versions supported by the server
-	serviceMin, serviceMax, err := openstackutil.GetSupportedMicroversions(*compute)
+	microversions, err := utils.GetSupportedMicroversions(context.TODO(), compute)
 	if err != nil {
 		return nil, fmt.Errorf("unable to verify compatible server version: %w", err)
 	}
 
-	supported, err := openstackutil.MicroversionSupported(MinimumNovaMicroversion, serviceMin, serviceMax)
+	supported, err := microversions.IsSupported(MinimumNovaMicroversion)
 	if err != nil {
 		return nil, fmt.Errorf("unable to verify compatible server version: %w", err)
 	}
 	if !supported {
-		return nil, fmt.Errorf("no compatible server version. CAPO requires %s, but min=%s and max=%s",
-			MinimumNovaMicroversion, serviceMin, serviceMax)
+		return nil, fmt.Errorf("no compatible server version. CAPO requires %s, but %s",
+			MinimumNovaMicroversion, formatMicroversions(microversions))
 	}
 
 	compute.Microversion = MinimumNovaMicroversion
 
-	return &computeClient{client: compute, minVersion: serviceMin, maxVersion: serviceMax}, nil
+	return &computeClient{client: compute, microversions: microversions}, nil
 }
 
 func (c computeClient) ListAvailabilityZones() ([]availabilityzones.AvailabilityZone, error) {
@@ -206,16 +205,21 @@ func (c computeClient) GetConsoleOutput(serverID string) (string, error) {
 // WithMicroversion checks that the required Nova microversion is supported and sets it for
 // the ComputeClient.
 func (c computeClient) WithMicroversion(required string) (ComputeClient, error) {
-	supported, err := openstackutil.MicroversionSupported(required, c.minVersion, c.maxVersion)
+	supported, err := c.microversions.IsSupported(required)
 	if err != nil {
 		return nil, err
 	}
 	if !supported {
-		return nil, fmt.Errorf("microversion %s not supported. Min=%s, max=%s", required, c.minVersion, c.maxVersion)
+		return nil, fmt.Errorf("microversion %s not supported. %s", required, formatMicroversions(c.microversions))
 	}
 	versionedClient := c
 	versionedClient.client.Microversion = required
 	return versionedClient, nil
+}
+
+// formatMicroversions returns the supported microversion range in the form "min=X.Y and max=X.Y".
+func formatMicroversions(m utils.SupportedMicroversions) string {
+	return fmt.Sprintf("min=%d.%d and max=%d.%d", m.MinMajor, m.MinMinor, m.MaxMajor, m.MaxMinor)
 }
 
 type computeErrorClient struct{ error }
