@@ -38,6 +38,7 @@ import (
 )
 
 var (
+	ctx    = ctrl.SetupSignalHandler()
 	e2eCtx *shared.E2EContext
 	err    error
 )
@@ -65,30 +66,30 @@ func TestE2E(t *testing.T) {
 var _ = SynchronizedBeforeSuite(func(ctx context.Context) []byte {
 	data := shared.Node1BeforeSuite(ctx, e2eCtx)
 
-	initialServers, err := shared.DumpOpenStackServers(e2eCtx, servers.ListOpts{})
+	initialServers, err := shared.DumpOpenStackServers(ctx, e2eCtx, servers.ListOpts{})
 	Expect(err).NotTo(HaveOccurred())
-	initialNetworks, err := shared.DumpOpenStackNetworks(e2eCtx, networks.ListOpts{})
+	initialNetworks, err := shared.DumpOpenStackNetworks(ctx, e2eCtx, networks.ListOpts{})
 	Expect(err).NotTo(HaveOccurred())
-	initialSecurityGroups, err := shared.DumpOpenStackSecurityGroups(e2eCtx, groups.ListOpts{})
+	initialSecurityGroups, err := shared.DumpOpenStackSecurityGroups(ctx, e2eCtx, groups.ListOpts{})
 	Expect(err).NotTo(HaveOccurred())
-	initialLoadBalancers, err := shared.DumpOpenStackLoadBalancers(e2eCtx, loadbalancers.ListOpts{})
+	initialLoadBalancers, err := shared.DumpOpenStackLoadBalancers(ctx, e2eCtx, loadbalancers.ListOpts{})
 	Expect(err).NotTo(HaveOccurred())
-	initialVolumes, err := shared.DumpOpenStackVolumes(e2eCtx, volumes.ListOpts{})
+	initialVolumes, err := shared.DumpOpenStackVolumes(ctx, e2eCtx, volumes.ListOpts{})
 	Expect(err).NotTo(HaveOccurred())
 
-	DeferCleanup(func() error {
+	DeferCleanup(func(ctx SpecContext) error {
 		// Note that this runs after SynchronizedAfterSuite, so the
 		// management cluster has already been torn down: we can't make
 		// any k8s calls here.
 		return errors.Join(
-			CheckResourceCleanup(shared.DumpOpenStackServers, servers.ListOpts{}, initialServers),
-			CheckResourceCleanup(shared.DumpOpenStackNetworks, networks.ListOpts{}, initialNetworks),
-			CheckResourceCleanup(shared.DumpOpenStackSecurityGroups, groups.ListOpts{}, initialSecurityGroups),
-			CheckResourceCleanup(shared.DumpOpenStackLoadBalancers, loadbalancers.ListOpts{}, initialLoadBalancers),
-			CheckResourceCleanup(shared.DumpOpenStackVolumes, volumes.ListOpts{}, initialVolumes),
+			CheckResourceCleanup(ctx, shared.DumpOpenStackServers, servers.ListOpts{}, initialServers),
+			CheckResourceCleanup(ctx, shared.DumpOpenStackNetworks, networks.ListOpts{}, initialNetworks),
+			CheckResourceCleanup(ctx, shared.DumpOpenStackSecurityGroups, groups.ListOpts{}, initialSecurityGroups),
+			CheckResourceCleanup(ctx, shared.DumpOpenStackLoadBalancers, loadbalancers.ListOpts{}, initialLoadBalancers),
+			CheckResourceCleanup(ctx, shared.DumpOpenStackVolumes, volumes.ListOpts{}, initialVolumes),
 
 			// All images we create are tagged with E2EImageTag. We assert that there are none of these remaining.
-			CheckResourceCleanup(shared.DumpOpenStackImages, images.ListOpts{Tags: []string{shared.E2EImageTag}}, []images.Image{}),
+			CheckResourceCleanup(ctx, shared.DumpOpenStackImages, images.ListOpts{Tags: []string{shared.E2EImageTag}}, []images.Image{}),
 		)
 	})
 
@@ -101,8 +102,8 @@ var _ = SynchronizedBeforeSuite(func(ctx context.Context) []byte {
 // before and after the test.
 // The function f is used to list the resources of type T, whose list opts is of type L.
 // The list of resources is then compared to the initialResources, using the ConsistOfIDs custom matcher.
-func CheckResourceCleanup[T any, L any](f func(*shared.E2EContext, L) ([]T, error), l L, initialResources []T) error {
-	endResources, err := f(e2eCtx, l)
+func CheckResourceCleanup[T any, L any](ctx context.Context, f func(context.Context, *shared.E2EContext, L) ([]T, error), l L, initialResources []T) error {
+	endResources, err := f(ctx, e2eCtx, l)
 	if err != nil {
 		return err
 	}
@@ -119,8 +120,8 @@ func CheckResourceCleanup[T any, L any](f func(*shared.E2EContext, L) ([]T, erro
 	return nil
 }
 
-var _ = SynchronizedAfterSuite(func() {
-	shared.AllNodesAfterSuite(e2eCtx)
+var _ = SynchronizedAfterSuite(func(ctx context.Context) {
+	shared.AllNodesAfterSuite(ctx, e2eCtx)
 }, func(ctx context.Context) {
 	shared.DeleteAllORCImages(ctx, e2eCtx)
 	shared.Node1AfterSuite(ctx, e2eCtx)

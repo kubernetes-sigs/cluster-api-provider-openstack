@@ -67,10 +67,10 @@ type ServerExtWithIP struct {
 }
 
 // ensureSSHKeyPair ensures A SSH key is present under the name.
-func ensureSSHKeyPair(e2eCtx *E2EContext) {
+func ensureSSHKeyPair(ctx context.Context, e2eCtx *E2EContext) {
 	Logf("Ensuring presence of SSH key %q in OpenStack", DefaultSSHKeyPairName)
 
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	Expect(err).NotTo(HaveOccurred())
 
 	computeClient, err := openstack.NewComputeV2(providerClient, gophercloud.EndpointOpts{Region: clientOpts.RegionName})
@@ -79,7 +79,7 @@ func ensureSSHKeyPair(e2eCtx *E2EContext) {
 	keyPairCreateOpts := &keypairs.CreateOpts{
 		Name: DefaultSSHKeyPairName,
 	}
-	keypair, err := keypairs.Create(context.TODO(), computeClient, keyPairCreateOpts).Extract()
+	keypair, err := keypairs.Create(ctx, computeClient, keyPairCreateOpts).Extract()
 	if err != nil {
 		if strings.Contains(err.Error(), "already exists") {
 			return
@@ -100,7 +100,7 @@ func ensureSSHKeyPair(e2eCtx *E2EContext) {
 	Expect(err).NotTo(HaveOccurred())
 }
 
-func dumpOpenStack(_ context.Context, e2eCtx *E2EContext, bootstrapClusterProxyName string, directory ...string) {
+func dumpOpenStack(ctx context.Context, e2eCtx *E2EContext, bootstrapClusterProxyName string, directory ...string) {
 	Logf("Running dumpOpenStack")
 	paths := append([]string{e2eCtx.Settings.ArtifactFolder, "clusters", bootstrapClusterProxyName, "openstack-resources"}, directory...)
 	logPath := filepath.Join(paths...)
@@ -110,44 +110,44 @@ func dumpOpenStack(_ context.Context, e2eCtx *E2EContext, bootstrapClusterProxyN
 	}
 	_, _ = fmt.Fprintf(GinkgoWriter, "folder created for OpenStack clusters: %s\n", logPath)
 
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return
 	}
 
-	if err := dumpOpenStackImages(providerClient, clientOpts, logPath); err != nil {
+	if err := dumpOpenStackImages(ctx, providerClient, clientOpts, logPath); err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error dumping OpenStack images: %s\n", err)
 	}
 
-	if err := dumpOpenStackPorts(e2eCtx, logPath); err != nil {
+	if err := dumpOpenStackPorts(ctx, e2eCtx, logPath); err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error dumping OpenStack ports: %s\n", err)
 	}
 
-	if err := dumpOpenStackSG(e2eCtx, logPath); err != nil {
+	if err := dumpOpenStackSG(ctx, e2eCtx, logPath); err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error dumping OpenStack sgs: %s\n", err)
 	}
 
-	if err := dumpOpenStackNetworks(e2eCtx, logPath); err != nil {
+	if err := dumpOpenStackNetworks(ctx, e2eCtx, logPath); err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error dumping OpenStack networks: %s\n", err)
 	}
 
-	if err := dumpOpenStackSubnets(e2eCtx, logPath); err != nil {
+	if err := dumpOpenStackSubnets(ctx, e2eCtx, logPath); err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error dumping OpenStack subnets: %s\n", err)
 	}
 
-	if err := dumpOpenStackVolumes(e2eCtx, logPath); err != nil {
+	if err := dumpOpenStackVolumes(ctx, e2eCtx, logPath); err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error dumping OpenStack volumes: %s\n", err)
 	}
 
-	if err := dumpOpenStackServers(e2eCtx, logPath); err != nil {
+	if err := dumpOpenStackServers(ctx, e2eCtx, logPath); err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error dumping OpenStack servers: %s\n", err)
 	}
 }
 
 // dumpOpenStackServers writes all OpenStack servers to servers.json under the logPath.
-func dumpOpenStackServers(e2eCtx *E2EContext, logPath string) error {
-	serversList, err := DumpOpenStackServers(e2eCtx, servers.ListOpts{})
+func dumpOpenStackServers(ctx context.Context, e2eCtx *E2EContext, logPath string) error {
+	serversList, err := DumpOpenStackServers(ctx, e2eCtx, servers.ListOpts{})
 	if err != nil {
 		return err
 	}
@@ -162,8 +162,8 @@ func dumpOpenStackServers(e2eCtx *E2EContext, logPath string) error {
 }
 
 // dumpOpenStackVolumes returns all OpenStack volumes to a file in the artifact folder.
-func dumpOpenStackVolumes(e2eCtx *E2EContext, logPath string) error {
-	volumesList, err := DumpOpenStackVolumes(e2eCtx, volumes.ListOpts{})
+func dumpOpenStackVolumes(ctx context.Context, e2eCtx *E2EContext, logPath string) error {
+	volumesList, err := DumpOpenStackVolumes(ctx, e2eCtx, volumes.ListOpts{})
 	if err != nil {
 		return err
 	}
@@ -178,7 +178,7 @@ func dumpOpenStackVolumes(e2eCtx *E2EContext, logPath string) error {
 	return nil
 }
 
-func dumpOpenStackImages(providerClient *gophercloud.ProviderClient, clientOpts *clientconfig.ClientOpts, logPath string) error {
+func dumpOpenStackImages(ctx context.Context, providerClient *gophercloud.ProviderClient, clientOpts *clientconfig.ClientOpts, logPath string) error {
 	imageClient, err := openstack.NewImageV2(providerClient, gophercloud.EndpointOpts{
 		Region: clientOpts.RegionName,
 	})
@@ -186,7 +186,7 @@ func dumpOpenStackImages(providerClient *gophercloud.ProviderClient, clientOpts 
 		return fmt.Errorf("error creating compute client: %s", err)
 	}
 
-	allPages, err := images.List(imageClient, images.ListOpts{}).AllPages(context.TODO())
+	allPages, err := images.List(imageClient, images.ListOpts{}).AllPages(ctx)
 	if err != nil {
 		return fmt.Errorf("error getting images: %s", err)
 	}
@@ -204,8 +204,8 @@ func dumpOpenStackImages(providerClient *gophercloud.ProviderClient, clientOpts 
 	return nil
 }
 
-func dumpOpenStackPorts(e2eCtx *E2EContext, logPath string) error {
-	portsList, err := DumpOpenStackPorts(e2eCtx, ports.ListOpts{})
+func dumpOpenStackPorts(ctx context.Context, e2eCtx *E2EContext, logPath string) error {
+	portsList, err := DumpOpenStackPorts(ctx, e2eCtx, ports.ListOpts{})
 	if err != nil {
 		return err
 	}
@@ -220,8 +220,8 @@ func dumpOpenStackPorts(e2eCtx *E2EContext, logPath string) error {
 	return nil
 }
 
-func dumpOpenStackSG(e2eCtx *E2EContext, logPath string) error {
-	sgsList, err := DumpOpenStackSecurityGroups(e2eCtx, groups.ListOpts{})
+func dumpOpenStackSG(ctx context.Context, e2eCtx *E2EContext, logPath string) error {
+	sgsList, err := DumpOpenStackSecurityGroups(ctx, e2eCtx, groups.ListOpts{})
 	if err != nil {
 		return err
 	}
@@ -236,8 +236,8 @@ func dumpOpenStackSG(e2eCtx *E2EContext, logPath string) error {
 	return nil
 }
 
-func dumpOpenStackNetworks(e2eCtx *E2EContext, logPath string) error {
-	networksList, err := DumpOpenStackNetworks(e2eCtx, networks.ListOpts{})
+func dumpOpenStackNetworks(ctx context.Context, e2eCtx *E2EContext, logPath string) error {
+	networksList, err := DumpOpenStackNetworks(ctx, e2eCtx, networks.ListOpts{})
 	if err != nil {
 		return err
 	}
@@ -252,8 +252,8 @@ func dumpOpenStackNetworks(e2eCtx *E2EContext, logPath string) error {
 	return nil
 }
 
-func dumpOpenStackSubnets(e2eCtx *E2EContext, logPath string) error {
-	subnetsList, err := DumpOpenStackSubnets(e2eCtx, subnets.ListOpts{})
+func dumpOpenStackSubnets(ctx context.Context, e2eCtx *E2EContext, logPath string) error {
+	subnetsList, err := DumpOpenStackSubnets(ctx, e2eCtx, subnets.ListOpts{})
 	if err != nil {
 		return err
 	}
@@ -268,8 +268,8 @@ func dumpOpenStackSubnets(e2eCtx *E2EContext, logPath string) error {
 	return nil
 }
 
-func DumpOpenStackServers(e2eCtx *E2EContext, filter servers.ListOpts) ([]servers.Server, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func DumpOpenStackServers(ctx context.Context, e2eCtx *E2EContext, filter servers.ListOpts) ([]servers.Server, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return nil, nil
@@ -286,7 +286,7 @@ func DumpOpenStackServers(e2eCtx *E2EContext, filter servers.ListOpts) ([]server
 	if filter.Tags != "" || filter.TagsAny != "" || filter.NotTags != "" || filter.NotTagsAny != "" {
 		computeClient.Microversion = clients.NovaTagging
 	}
-	allPages, err := servers.List(computeClient, filter).AllPages(context.TODO())
+	allPages, err := servers.List(computeClient, filter).AllPages(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error listing servers: %v", err)
 	}
@@ -299,8 +299,8 @@ func DumpOpenStackServers(e2eCtx *E2EContext, filter servers.ListOpts) ([]server
 	return allServers, nil
 }
 
-func DumpOpenStackNetworks(e2eCtx *E2EContext, filter networks.ListOpts) ([]networks.Network, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func DumpOpenStackNetworks(ctx context.Context, e2eCtx *E2EContext, filter networks.ListOpts) ([]networks.Network, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return nil, nil
@@ -313,7 +313,7 @@ func DumpOpenStackNetworks(e2eCtx *E2EContext, filter networks.ListOpts) ([]netw
 		return nil, fmt.Errorf("error creating network client: %s", err)
 	}
 
-	allPages, err := networks.List(networkClient, filter).AllPages(context.TODO())
+	allPages, err := networks.List(networkClient, filter).AllPages(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error listing networks: %s", err)
 	}
@@ -324,8 +324,8 @@ func DumpOpenStackNetworks(e2eCtx *E2EContext, filter networks.ListOpts) ([]netw
 	return networksList, nil
 }
 
-func DumpOpenStackSubnets(e2eCtx *E2EContext, filter subnets.ListOpts) ([]subnets.Subnet, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func DumpOpenStackSubnets(ctx context.Context, e2eCtx *E2EContext, filter subnets.ListOpts) ([]subnets.Subnet, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return nil, nil
@@ -338,7 +338,7 @@ func DumpOpenStackSubnets(e2eCtx *E2EContext, filter subnets.ListOpts) ([]subnet
 		return nil, fmt.Errorf("error creating network client: %s", err)
 	}
 
-	allPages, err := subnets.List(networkClient, filter).AllPages(context.TODO())
+	allPages, err := subnets.List(networkClient, filter).AllPages(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error listing subnets: %s", err)
 	}
@@ -349,8 +349,8 @@ func DumpOpenStackSubnets(e2eCtx *E2EContext, filter subnets.ListOpts) ([]subnet
 	return subnetsList, nil
 }
 
-func DumpOpenStackRouters(e2eCtx *E2EContext, filter routers.ListOpts) ([]routers.Router, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func DumpOpenStackRouters(ctx context.Context, e2eCtx *E2EContext, filter routers.ListOpts) ([]routers.Router, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return nil, nil
@@ -363,7 +363,7 @@ func DumpOpenStackRouters(e2eCtx *E2EContext, filter routers.ListOpts) ([]router
 		return nil, fmt.Errorf("error creating network client: %s", err)
 	}
 
-	allPages, err := routers.List(networkClient, filter).AllPages(context.TODO())
+	allPages, err := routers.List(networkClient, filter).AllPages(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error listing routers: %s", err)
 	}
@@ -374,8 +374,8 @@ func DumpOpenStackRouters(e2eCtx *E2EContext, filter routers.ListOpts) ([]router
 	return routersList, nil
 }
 
-func DumpOpenStackSecurityGroups(e2eCtx *E2EContext, filter groups.ListOpts) ([]groups.SecGroup, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func DumpOpenStackSecurityGroups(ctx context.Context, e2eCtx *E2EContext, filter groups.ListOpts) ([]groups.SecGroup, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return nil, nil
@@ -388,7 +388,7 @@ func DumpOpenStackSecurityGroups(e2eCtx *E2EContext, filter groups.ListOpts) ([]
 		return nil, fmt.Errorf("error creating network client: %s", err)
 	}
 
-	allPages, err := groups.List(networkClient, filter).AllPages(context.TODO())
+	allPages, err := groups.List(networkClient, filter).AllPages(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error listing security groups: %s", err)
 	}
@@ -400,10 +400,10 @@ func DumpOpenStackSecurityGroups(e2eCtx *E2EContext, filter groups.ListOpts) ([]
 }
 
 // DumpCalicoSecurityGroupRules returns the number of Calico security group rules.
-func DumpCalicoSecurityGroupRules(e2eCtx *E2EContext, openStackCluster *infrav1.OpenStackCluster) (int, error) {
+func DumpCalicoSecurityGroupRules(ctx context.Context, e2eCtx *E2EContext, openStackCluster *infrav1.OpenStackCluster) (int, error) {
 	var count int
 
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		return 0, fmt.Errorf("error creating provider client: %s", err)
 	}
@@ -416,7 +416,7 @@ func DumpCalicoSecurityGroupRules(e2eCtx *E2EContext, openStackCluster *infrav1.
 	}
 
 	controlPlaneSGID := openStackCluster.Status.ControlPlaneSecurityGroup.ID
-	controlPlaneSGRules, err := rules.List(networkClient, rules.ListOpts{SecGroupID: controlPlaneSGID}).AllPages(context.TODO())
+	controlPlaneSGRules, err := rules.List(networkClient, rules.ListOpts{SecGroupID: controlPlaneSGID}).AllPages(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("error listing control plane security group rules: %s", err)
 	}
@@ -426,7 +426,7 @@ func DumpCalicoSecurityGroupRules(e2eCtx *E2EContext, openStackCluster *infrav1.
 	}
 
 	workerSGID := openStackCluster.Status.WorkerSecurityGroup.ID
-	workerSGRules, err := rules.List(networkClient, rules.ListOpts{SecGroupID: workerSGID}).AllPages(context.TODO())
+	workerSGRules, err := rules.List(networkClient, rules.ListOpts{SecGroupID: workerSGID}).AllPages(ctx)
 	if err != nil {
 		return 0, fmt.Errorf("error listing worker security group rules: %s", err)
 	}
@@ -451,8 +451,8 @@ func checkCalicoSecurityGroupRules(rules []rules.SecGroupRule) int {
 	return count
 }
 
-func DumpOpenStackImages(e2eCtx *E2EContext, filter images.ListOpts) ([]images.Image, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func DumpOpenStackImages(ctx context.Context, e2eCtx *E2EContext, filter images.ListOpts) ([]images.Image, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		return nil, err
 	}
@@ -464,7 +464,7 @@ func DumpOpenStackImages(e2eCtx *E2EContext, filter images.ListOpts) ([]images.I
 		return nil, fmt.Errorf("error creating image client: %s", err)
 	}
 
-	allPages, err := images.List(imageClient, filter).AllPages(context.TODO())
+	allPages, err := images.List(imageClient, filter).AllPages(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error listing images: %s", err)
 	}
@@ -476,8 +476,8 @@ func DumpOpenStackImages(e2eCtx *E2EContext, filter images.ListOpts) ([]images.I
 }
 
 // DumpOpenStackVolumes returns all OpenStack volumes to a file in the artifact folder.
-func DumpOpenStackVolumes(e2eCtx *E2EContext, filter volumes.ListOpts) ([]volumes.Volume, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func DumpOpenStackVolumes(ctx context.Context, e2eCtx *E2EContext, filter volumes.ListOpts) ([]volumes.Volume, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		return nil, err
 	}
@@ -489,7 +489,7 @@ func DumpOpenStackVolumes(e2eCtx *E2EContext, filter volumes.ListOpts) ([]volume
 		return nil, fmt.Errorf("error creating block storage client: %s", err)
 	}
 
-	allPages, err := volumes.List(blockStorageClient, filter).AllPages(context.TODO())
+	allPages, err := volumes.List(blockStorageClient, filter).AllPages(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error listing volumes: %s", err)
 	}
@@ -500,8 +500,8 @@ func DumpOpenStackVolumes(e2eCtx *E2EContext, filter volumes.ListOpts) ([]volume
 	return volumesList, nil
 }
 
-func DumpOpenStackPorts(e2eCtx *E2EContext, filter ports.ListOpts) ([]ports.Port, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func DumpOpenStackPorts(ctx context.Context, e2eCtx *E2EContext, filter ports.ListOpts) ([]ports.Port, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return nil, err
@@ -514,7 +514,7 @@ func DumpOpenStackPorts(e2eCtx *E2EContext, filter ports.ListOpts) ([]ports.Port
 		return nil, fmt.Errorf("error creating network client: %s", err)
 	}
 
-	allPages, err := ports.List(networkClient, filter).AllPages(context.TODO())
+	allPages, err := ports.List(networkClient, filter).AllPages(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error getting ports: %s", err)
 	}
@@ -527,7 +527,7 @@ func DumpOpenStackPorts(e2eCtx *E2EContext, filter ports.ListOpts) ([]ports.Port
 
 // CreateOpenStackSecurityGroup creates a security group to be consumed by a worker node.
 func CreateOpenStackSecurityGroup(ctx context.Context, e2eCtx *E2EContext, securityGroupName, description string) (func(context.Context), error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		return nil, fmt.Errorf("error creating provider client: %s", err)
 	}
@@ -558,8 +558,8 @@ func CreateOpenStackSecurityGroup(ctx context.Context, e2eCtx *E2EContext, secur
 }
 
 // DumpOpenStackTrunks trunks for a given port.
-func DumpOpenStackTrunks(e2eCtx *E2EContext, portID string) (*trunks.Trunk, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func DumpOpenStackTrunks(ctx context.Context, e2eCtx *E2EContext, portID string) (*trunks.Trunk, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return nil, err
@@ -573,7 +573,7 @@ func DumpOpenStackTrunks(e2eCtx *E2EContext, portID string) (*trunks.Trunk, erro
 
 	allPages, err := trunks.List(networkClient, trunks.ListOpts{
 		PortID: portID,
-	}).AllPages(context.TODO())
+	}).AllPages(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error getting trunks: %s", err)
 	}
@@ -589,8 +589,8 @@ func DumpOpenStackTrunks(e2eCtx *E2EContext, portID string) (*trunks.Trunk, erro
 }
 
 // GetOpenStackServers gets all OpenStack servers at once to save on DescribeInstances calls, then filters them based on a list of machine names.
-func GetOpenStackServers(e2eCtx *E2EContext, openStackCluster *infrav1.OpenStackCluster, machineNames sets.Set[string]) (map[string]ServerExtWithIP, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func GetOpenStackServers(ctx context.Context, e2eCtx *E2EContext, openStackCluster *infrav1.OpenStackCluster, machineNames sets.Set[string]) (map[string]ServerExtWithIP, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return nil, nil
@@ -602,7 +602,7 @@ func GetOpenStackServers(e2eCtx *E2EContext, openStackCluster *infrav1.OpenStack
 	}
 
 	serverListOpts := &servers.ListOpts{}
-	allPages, err := servers.List(computeClient, serverListOpts).AllPages(context.TODO())
+	allPages, err := servers.List(computeClient, serverListOpts).AllPages(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error listing server: %v", err)
 	}
@@ -643,19 +643,19 @@ func GetOpenStackServers(e2eCtx *E2EContext, openStackCluster *infrav1.OpenStack
 
 // GetOpenStackServer returns the server with the given ID along with the first
 // IP address it has in the OpenStackCluster network.
-func GetOpenStackServerWithIP(e2eCtx *E2EContext, id string, openStackCluster *infrav1.OpenStackCluster) (ServerExtWithIP, error) {
+func GetOpenStackServerWithIP(ctx context.Context, e2eCtx *E2EContext, id string, openStackCluster *infrav1.OpenStackCluster) (ServerExtWithIP, error) {
 	srvExtWithIP := ServerExtWithIP{}
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return srvExtWithIP, nil
 	}
 
-	computeClient, err := clients.NewComputeClient(providerClient, clientOpts)
+	computeClient, err := clients.NewComputeClient(ctx, providerClient, clientOpts)
 	if err != nil {
 		return srvExtWithIP, fmt.Errorf("unable to create compute client: %w", err)
 	}
-	srvExt, err := computeClient.GetServer(id)
+	srvExt, err := computeClient.GetServer(ctx, id)
 	if err != nil {
 		return srvExtWithIP, fmt.Errorf("unable to get server: %w", err)
 	}
@@ -676,23 +676,23 @@ func GetOpenStackServerWithIP(e2eCtx *E2EContext, id string, openStackCluster *i
 	return srvExtWithIP, nil
 }
 
-func GetTenantProviderClient(e2eCtx *E2EContext) (*gophercloud.ProviderClient, *clientconfig.ClientOpts, *string, error) {
+func GetTenantProviderClient(ctx context.Context, e2eCtx *E2EContext) (*gophercloud.ProviderClient, *clientconfig.ClientOpts, *string, error) {
 	openstackCloud := e2eCtx.E2EConfig.MustGetVariable(OpenStackCloud)
-	return getProviderClient(e2eCtx, openstackCloud)
+	return getProviderClient(ctx, e2eCtx, openstackCloud)
 }
 
-func GetAdminProviderClient(e2eCtx *E2EContext) (*gophercloud.ProviderClient, *clientconfig.ClientOpts, *string, error) {
+func GetAdminProviderClient(ctx context.Context, e2eCtx *E2EContext) (*gophercloud.ProviderClient, *clientconfig.ClientOpts, *string, error) {
 	openstackCloud := e2eCtx.E2EConfig.MustGetVariable(OpenStackCloudAdmin)
-	return getProviderClient(e2eCtx, openstackCloud)
+	return getProviderClient(ctx, e2eCtx, openstackCloud)
 }
 
-func getProviderClient(e2eCtx *E2EContext, openstackCloud string) (*gophercloud.ProviderClient, *clientconfig.ClientOpts, *string, error) {
+func getProviderClient(ctx context.Context, e2eCtx *E2EContext, openstackCloud string) (*gophercloud.ProviderClient, *clientconfig.ClientOpts, *string, error) {
 	openStackCloudYAMLFile := e2eCtx.E2EConfig.MustGetVariable(OpenStackCloudYAMLFile)
 
 	clouds := getParsedOpenStackCloudYAML(openStackCloudYAMLFile)
 	cloud := clouds.Clouds[openstackCloud]
 
-	providerClient, clientOpts, projectID, err := scope.NewProviderClient(cloud, "", nil, logr.Discard())
+	providerClient, clientOpts, projectID, err := scope.NewProviderClient(ctx, cloud, "", nil, logr.Discard())
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -807,14 +807,14 @@ func getOpenStackCloudYAML(cloudYAML string) []byte {
 	return cloudYAMLContent
 }
 
-func GetComputeAvailabilityZones(e2eCtx *E2EContext) []string {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func GetComputeAvailabilityZones(ctx context.Context, e2eCtx *E2EContext) []string {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	Expect(err).NotTo(HaveOccurred())
 
 	computeClient, err := openstack.NewComputeV2(providerClient, gophercloud.EndpointOpts{Region: clientOpts.RegionName})
 	Expect(err).NotTo(HaveOccurred())
 
-	allPages, err := availabilityzones.List(computeClient).AllPages(context.TODO())
+	allPages, err := availabilityzones.List(computeClient).AllPages(ctx)
 	Expect(err).NotTo(HaveOccurred())
 	availabilityZoneList, err := availabilityzones.ExtractAvailabilityZones(allPages)
 	Expect(err).NotTo(HaveOccurred())
@@ -829,8 +829,8 @@ func GetComputeAvailabilityZones(e2eCtx *E2EContext) []string {
 	return azs
 }
 
-func CreateOpenStackNetwork(e2eCtx *E2EContext, name, cidr string) (*networks.Network, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func CreateOpenStackNetwork(ctx context.Context, e2eCtx *E2EContext, name, cidr string) (*networks.Network, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return nil, err
@@ -847,7 +847,7 @@ func CreateOpenStackNetwork(e2eCtx *E2EContext, name, cidr string) (*networks.Ne
 		Name:         name,
 		AdminStateUp: gophercloud.Enabled,
 	}
-	net, err := networks.Create(context.TODO(), networkClient, netCreateOpts).Extract()
+	net, err := networks.Create(ctx, networkClient, netCreateOpts).Extract()
 	if err != nil {
 		return net, err
 	}
@@ -858,16 +858,16 @@ func CreateOpenStackNetwork(e2eCtx *E2EContext, name, cidr string) (*networks.Ne
 		IPVersion: 4,
 		CIDR:      cidr,
 	}
-	_, err = subnets.Create(context.TODO(), networkClient, subnetCreateOpts).Extract()
+	_, err = subnets.Create(ctx, networkClient, subnetCreateOpts).Extract()
 	if err != nil {
-		networks.Delete(context.TODO(), networkClient, net.ID)
+		networks.Delete(ctx, networkClient, net.ID)
 		return nil, err
 	}
 	return net, nil
 }
 
 func DeleteOpenStackServer(ctx context.Context, e2eCtx *E2EContext, id string) error {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return err
@@ -882,7 +882,7 @@ func DeleteOpenStackServer(ctx context.Context, e2eCtx *E2EContext, id string) e
 }
 
 func DeleteOpenStackNetwork(ctx context.Context, e2eCtx *E2EContext, id string) error {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return err
@@ -898,8 +898,8 @@ func DeleteOpenStackNetwork(ctx context.Context, e2eCtx *E2EContext, id string) 
 	return networks.Delete(ctx, networkClient, id).ExtractErr()
 }
 
-func GetOpenStackVolume(e2eCtx *E2EContext, name string) (*volumes.Volume, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func GetOpenStackVolume(ctx context.Context, e2eCtx *E2EContext, name string) (*volumes.Volume, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return nil, err
@@ -912,7 +912,7 @@ func GetOpenStackVolume(e2eCtx *E2EContext, name string) (*volumes.Volume, error
 		return nil, fmt.Errorf("error creating volume client: %s", err)
 	}
 
-	volume, err := volumes.Get(context.TODO(), volumeClient, name).Extract()
+	volume, err := volumes.Get(ctx, volumeClient, name).Extract()
 	if err != nil {
 		return volume, err
 	}
@@ -920,12 +920,12 @@ func GetOpenStackVolume(e2eCtx *E2EContext, name string) (*volumes.Volume, error
 	return volume, nil
 }
 
-func GetFlavorFromName(e2eCtx *E2EContext, name *string) (*flavors.Flavor, error) {
+func GetFlavorFromName(ctx context.Context, e2eCtx *E2EContext, name *string) (*flavors.Flavor, error) {
 	if name == nil {
 		return nil, fmt.Errorf("flavor name not set")
 	}
 
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return nil, err
@@ -934,14 +934,14 @@ func GetFlavorFromName(e2eCtx *E2EContext, name *string) (*flavors.Flavor, error
 	computeClient, err := openstack.NewComputeV2(providerClient, gophercloud.EndpointOpts{Region: clientOpts.RegionName})
 	Expect(err).NotTo(HaveOccurred())
 
-	flavorID, err := uflavors.IDFromName(context.TODO(), computeClient, *name)
+	flavorID, err := uflavors.IDFromName(ctx, computeClient, *name)
 	Expect(err).NotTo(HaveOccurred())
 
-	return flavors.Get(context.TODO(), computeClient, flavorID).Extract()
+	return flavors.Get(ctx, computeClient, flavorID).Extract()
 }
 
-func DumpOpenStackLoadBalancers(e2eCtx *E2EContext, filter loadbalancers.ListOpts) ([]loadbalancers.LoadBalancer, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func DumpOpenStackLoadBalancers(ctx context.Context, e2eCtx *E2EContext, filter loadbalancers.ListOpts) ([]loadbalancers.LoadBalancer, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return nil, err
@@ -954,7 +954,7 @@ func DumpOpenStackLoadBalancers(e2eCtx *E2EContext, filter loadbalancers.ListOpt
 		return nil, fmt.Errorf("error creating network client: %s", err)
 	}
 
-	allPages, err := loadbalancers.List(loadBalancerClient, filter).AllPages(context.TODO())
+	allPages, err := loadbalancers.List(loadBalancerClient, filter).AllPages(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error getting load balancers: %s", err)
 	}
@@ -966,8 +966,8 @@ func DumpOpenStackLoadBalancers(e2eCtx *E2EContext, filter loadbalancers.ListOpt
 }
 
 // DumpOpenStackLoadBalancerMonitors gets load balancer health monitors.
-func DumpOpenStackLoadBalancerMonitors(e2eCtx *E2EContext, filter monitors.ListOpts) ([]monitors.Monitor, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func DumpOpenStackLoadBalancerMonitors(ctx context.Context, e2eCtx *E2EContext, filter monitors.ListOpts) ([]monitors.Monitor, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return nil, err
@@ -980,7 +980,7 @@ func DumpOpenStackLoadBalancerMonitors(e2eCtx *E2EContext, filter monitors.ListO
 		return nil, fmt.Errorf("error creating load balancer client: %s", err)
 	}
 
-	allPages, err := monitors.List(loadBalancerClient, filter).AllPages(context.TODO())
+	allPages, err := monitors.List(loadBalancerClient, filter).AllPages(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error getting load balancer monitors: %s", err)
 	}
@@ -992,8 +992,8 @@ func DumpOpenStackLoadBalancerMonitors(e2eCtx *E2EContext, filter monitors.ListO
 }
 
 // GetOpenStackLoadBalancerMonitor gets a specific load balancer health monitor by ID.
-func GetOpenStackLoadBalancerMonitor(e2eCtx *E2EContext, monitorID string) (*monitors.Monitor, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func GetOpenStackLoadBalancerMonitor(ctx context.Context, e2eCtx *E2EContext, monitorID string) (*monitors.Monitor, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return nil, err
@@ -1006,23 +1006,23 @@ func GetOpenStackLoadBalancerMonitor(e2eCtx *E2EContext, monitorID string) (*mon
 		return nil, fmt.Errorf("error creating load balancer client: %s", err)
 	}
 
-	monitor, err := monitors.Get(context.TODO(), loadBalancerClient, monitorID).Extract()
+	monitor, err := monitors.Get(ctx, loadBalancerClient, monitorID).Extract()
 	if err != nil {
 		return nil, fmt.Errorf("error getting load balancer monitor: %s", err)
 	}
 	return monitor, nil
 }
 
-func GetOpenStackServerConsoleLog(e2eCtx *E2EContext, id string) (string, error) {
-	providerClient, clientOpts, _, err := GetTenantProviderClient(e2eCtx)
+func GetOpenStackServerConsoleLog(ctx context.Context, e2eCtx *E2EContext, id string) (string, error) {
+	providerClient, clientOpts, _, err := GetTenantProviderClient(ctx, e2eCtx)
 	if err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "error creating provider client: %s\n", err)
 		return "", nil
 	}
 
-	computeClient, err := clients.NewComputeClient(providerClient, clientOpts)
+	computeClient, err := clients.NewComputeClient(ctx, providerClient, clientOpts)
 	if err != nil {
 		return "", fmt.Errorf("unable to create compute client: %w", err)
 	}
-	return computeClient.GetConsoleOutput(id)
+	return computeClient.GetConsoleOutput(ctx, id)
 }

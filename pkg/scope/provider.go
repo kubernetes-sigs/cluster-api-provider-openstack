@@ -130,10 +130,10 @@ func (f *providerScopeFactory) NewClientScopeFromObject(ctx context.Context, ctr
 	}
 
 	if f.clientCache == nil {
-		return NewProviderScope(cloud, identityRef.Region, caCert, logger)
+		return NewProviderScope(ctx, cloud, identityRef.Region, caCert, logger)
 	}
 
-	return NewCachedProviderScope(f.clientCache, cloud, identityRef.Region, caCert, logger)
+	return NewCachedProviderScope(ctx, f.clientCache, cloud, identityRef.Region, caCert, logger)
 }
 
 // scopeCacheKeyInput holds every input that changes the provider client built
@@ -172,8 +172,8 @@ type providerScope struct {
 	projectID          string
 }
 
-func NewProviderScope(cloud clientconfig.Cloud, regionName string, caCert []byte, logger logr.Logger) (Scope, error) {
-	providerClient, clientOpts, projectID, err := NewProviderClient(cloud, regionName, caCert, logger)
+func NewProviderScope(ctx context.Context, cloud clientconfig.Cloud, regionName string, caCert []byte, logger logr.Logger) (Scope, error) {
+	providerClient, clientOpts, projectID, err := NewProviderClient(ctx, cloud, regionName, caCert, logger)
 	if err != nil {
 		return nil, err
 	}
@@ -185,7 +185,7 @@ func NewProviderScope(cloud clientconfig.Cloud, regionName string, caCert []byte
 	}, nil
 }
 
-func NewCachedProviderScope(cache *cache.LRUExpireCache, cloud clientconfig.Cloud, regionName string, caCert []byte, logger logr.Logger) (Scope, error) {
+func NewCachedProviderScope(ctx context.Context, cache *cache.LRUExpireCache, cloud clientconfig.Cloud, regionName string, caCert []byte, logger logr.Logger) (Scope, error) {
 	key, err := getScopeCacheKey(cloud, regionName, caCert)
 	if err != nil {
 		return nil, fmt.Errorf("compute cloud config cache key: %w", err)
@@ -196,12 +196,12 @@ func NewCachedProviderScope(cache *cache.LRUExpireCache, cloud clientconfig.Clou
 		return scope.(Scope), nil
 	}
 
-	scope, err := NewProviderScope(cloud, regionName, caCert, logger)
+	scope, err := NewProviderScope(ctx, cloud, regionName, caCert, logger)
 	if err != nil {
 		return nil, err
 	}
 
-	token, err := scope.ExtractToken()
+	token, err := scope.ExtractToken(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -217,8 +217,8 @@ func (s *providerScope) ProjectID() string {
 	return s.projectID
 }
 
-func (s *providerScope) NewComputeClient() (clients.ComputeClient, error) {
-	return clients.NewComputeClient(s.providerClient, s.providerClientOpts)
+func (s *providerScope) NewComputeClient(ctx context.Context) (clients.ComputeClient, error) {
+	return clients.NewComputeClient(ctx, s.providerClient, s.providerClientOpts)
 }
 
 func (s *providerScope) NewNetworkClient() (clients.NetworkClient, error) {
@@ -237,15 +237,15 @@ func (s *providerScope) NewLbClient() (clients.LbClient, error) {
 	return clients.NewLbClient(s.providerClient, s.providerClientOpts)
 }
 
-func (s *providerScope) ExtractToken() (*tokens.Token, error) {
+func (s *providerScope) ExtractToken(ctx context.Context) (*tokens.Token, error) {
 	client, err := openstack.NewIdentityV3(s.providerClient, gophercloud.EndpointOpts{})
 	if err != nil {
 		return nil, fmt.Errorf("create new identity service client: %w", err)
 	}
-	return tokens.Get(context.TODO(), client, s.providerClient.Token()).ExtractToken()
+	return tokens.Get(ctx, client, s.providerClient.Token()).ExtractToken()
 }
 
-func NewProviderClient(cloud clientconfig.Cloud, regionName string, caCert []byte, logger logr.Logger) (*gophercloud.ProviderClient, *clientconfig.ClientOpts, string, error) {
+func NewProviderClient(ctx context.Context, cloud clientconfig.Cloud, regionName string, caCert []byte, logger logr.Logger) (*gophercloud.ProviderClient, *clientconfig.ClientOpts, string, error) {
 	clientOpts := new(clientconfig.ClientOpts)
 
 	// We explicitly disable reading auth data from env variables by setting an invalid EnvPrefix.
@@ -297,7 +297,7 @@ func NewProviderClient(cloud clientconfig.Cloud, regionName string, caCert []byt
 			Logger: &gophercloudLogger{logger},
 		}
 	}
-	err = openstack.Authenticate(context.TODO(), provider, *opts)
+	err = openstack.Authenticate(ctx, provider, *opts)
 	if err != nil {
 		return nil, nil, "", fmt.Errorf("providerClient authentication err: %v", err)
 	}

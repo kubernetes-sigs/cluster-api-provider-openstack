@@ -149,39 +149,39 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			Expect(err).NotTo(HaveOccurred())
 
 			// Tag: clusterName is declared on OpenStackCluster and gets propagated to all machines, including the bastion.
-			allServers, err := shared.DumpOpenStackServers(e2eCtx, servers.ListOpts{Tags: clusterName})
+			allServers, err := shared.DumpOpenStackServers(ctx, e2eCtx, servers.ListOpts{Tags: clusterName})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(allServers).To(HaveLen(3))
 
 			// When listing servers with multiple tags, nova api requires a single, comma-separated string
 			// with all the tags
 			controlPlaneTags := fmt.Sprintf("%s,%s", clusterName, "control-plane")
-			controlPlaneServers, err := shared.DumpOpenStackServers(e2eCtx, servers.ListOpts{Tags: controlPlaneTags})
+			controlPlaneServers, err := shared.DumpOpenStackServers(ctx, e2eCtx, servers.ListOpts{Tags: controlPlaneTags})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(controlPlaneServers).To(HaveLen(1))
 
 			machineTags := fmt.Sprintf("%s,%s", clusterName, "machine")
-			machineServers, err := shared.DumpOpenStackServers(e2eCtx, servers.ListOpts{Tags: machineTags})
+			machineServers, err := shared.DumpOpenStackServers(ctx, e2eCtx, servers.ListOpts{Tags: machineTags})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(machineServers).To(HaveLen(1))
 
-			networksList, err := shared.DumpOpenStackNetworks(e2eCtx, networks.ListOpts{Tags: clusterName})
+			networksList, err := shared.DumpOpenStackNetworks(ctx, e2eCtx, networks.ListOpts{Tags: clusterName})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(networksList).To(HaveLen(1))
 
-			subnetsList, err := shared.DumpOpenStackSubnets(e2eCtx, subnets.ListOpts{Tags: clusterName})
+			subnetsList, err := shared.DumpOpenStackSubnets(ctx, e2eCtx, subnets.ListOpts{Tags: clusterName})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(subnetsList).To(HaveLen(1))
 
-			routersList, err := shared.DumpOpenStackRouters(e2eCtx, routers.ListOpts{Tags: clusterName})
+			routersList, err := shared.DumpOpenStackRouters(ctx, e2eCtx, routers.ListOpts{Tags: clusterName})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(routersList).To(HaveLen(1))
 
-			securityGroupsList, err := shared.DumpOpenStackSecurityGroups(e2eCtx, groups.ListOpts{Tags: clusterName})
+			securityGroupsList, err := shared.DumpOpenStackSecurityGroups(ctx, e2eCtx, groups.ListOpts{Tags: clusterName})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(securityGroupsList).To(HaveLen(3))
 
-			calicoSGRules, err := shared.DumpCalicoSecurityGroupRules(e2eCtx, openStackCluster)
+			calicoSGRules, err := shared.DumpCalicoSecurityGroupRules(ctx, e2eCtx, openStackCluster)
 			Expect(err).NotTo(HaveOccurred())
 			// We expect 4 security group rules that allow Calico traffic on the control plane
 			// from both the control plane and worker machines and vice versa, that makes 8 rules.
@@ -214,7 +214,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			bastionFlavor := openStackCluster.Spec.Bastion.Spec.Flavor.Filter.Name
 			Expect(openStackCluster.Status.Bastion).NotTo(BeNil(), "OpenStackCluster.Status.Bastion has not been populated")
 			bastionServerName := openStackCluster.Status.Bastion.Name
-			bastionServer, err := shared.DumpOpenStackServers(e2eCtx, servers.ListOpts{Name: bastionServerName})
+			bastionServer, err := shared.DumpOpenStackServers(ctx, e2eCtx, servers.ListOpts{Name: bastionServerName})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(bastionServer).To(HaveLen(1), "Did not find the bastion in OpenStack")
 
@@ -229,7 +229,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			}, "30s", "1s").Should(Succeed())
 			Eventually(
 				func() (bool, error) {
-					bastionServer, err := shared.DumpOpenStackServers(e2eCtx, servers.ListOpts{Name: bastionServerName})
+					bastionServer, err := shared.DumpOpenStackServers(ctx, e2eCtx, servers.ListOpts{Name: bastionServerName})
 					Expect(err).NotTo(HaveOccurred())
 					if len(bastionServer) == 0 {
 						return true, nil
@@ -249,7 +249,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			).Should(BeTrue())
 			Eventually(
 				func() (bool, error) {
-					securityGroupsList, err = shared.DumpOpenStackSecurityGroups(e2eCtx, groups.ListOpts{Tags: clusterName})
+					securityGroupsList, err = shared.DumpOpenStackSecurityGroups(ctx, e2eCtx, groups.ListOpts{Tags: clusterName})
 					Expect(err).NotTo(HaveOccurred())
 					if len(securityGroupsList) == 2 {
 						return true, nil
@@ -282,7 +282,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 
 			shared.Logf("Create the bastion with a new flavor")
 			bastionNewFlavorName := ptr.To(e2eCtx.E2EConfig.MustGetVariable(shared.OpenStackBastionFlavorAlt))
-			bastionNewFlavor, err := shared.GetFlavorFromName(e2eCtx, bastionNewFlavorName)
+			bastionNewFlavor, err := shared.GetFlavorFromName(ctx, e2eCtx, bastionNewFlavorName)
 			Expect(err).NotTo(HaveOccurred())
 			Eventually(func() error {
 				openStackCluster, err = shared.ClusterForSpec(ctx, e2eCtx, namespace)
@@ -298,7 +298,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			}, "30s", "1s").Should(Succeed())
 			Eventually(
 				func() (bool, error) {
-					bastionServer, err := shared.DumpOpenStackServers(e2eCtx, servers.ListOpts{Name: bastionServerName, Flavor: bastionNewFlavor.ID})
+					bastionServer, err := shared.DumpOpenStackServers(ctx, e2eCtx, servers.ListOpts{Name: bastionServerName, Flavor: bastionNewFlavor.ID})
 					Expect(err).NotTo(HaveOccurred())
 					if len(bastionServer) == 1 {
 						return true, nil
@@ -319,12 +319,12 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 					return false, errors.New("Bastion status is nil in OpenStackCluster.Status")
 				}, e2eCtx.E2EConfig.GetIntervals(specName, "wait-bastion")...,
 			).Should(BeTrue())
-			securityGroupsList, err = shared.DumpOpenStackSecurityGroups(e2eCtx, groups.ListOpts{Tags: clusterName})
+			securityGroupsList, err = shared.DumpOpenStackSecurityGroups(ctx, e2eCtx, groups.ListOpts{Tags: clusterName})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(securityGroupsList).To(HaveLen(3))
 
 			shared.Logf("Change the bastion spec with the original flavor")
-			bastionOriginalFlavor, err := shared.GetFlavorFromName(e2eCtx, bastionFlavor)
+			bastionOriginalFlavor, err := shared.GetFlavorFromName(ctx, e2eCtx, bastionFlavor)
 			Expect(err).NotTo(HaveOccurred())
 			Eventually(func() error {
 				openStackCluster, err = shared.ClusterForSpec(ctx, e2eCtx, namespace)
@@ -340,7 +340,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			}, "30s", "1s").Should(Succeed())
 			Eventually(
 				func() (bool, error) {
-					bastionServer, err := shared.DumpOpenStackServers(e2eCtx, servers.ListOpts{Name: bastionServerName, Flavor: bastionOriginalFlavor.ID})
+					bastionServer, err := shared.DumpOpenStackServers(ctx, e2eCtx, servers.ListOpts{Name: bastionServerName, Flavor: bastionOriginalFlavor.ID})
 					Expect(err).NotTo(HaveOccurred())
 					if len(bastionServer) == 1 {
 						return true, nil
@@ -361,7 +361,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 					return false, errors.New("Bastion status is nil in OpenStackCluster.Status")
 				}, e2eCtx.E2EConfig.GetIntervals(specName, "wait-bastion")...,
 			).Should(BeTrue())
-			securityGroupsList, err = shared.DumpOpenStackSecurityGroups(e2eCtx, groups.ListOpts{Tags: clusterName})
+			securityGroupsList, err = shared.DumpOpenStackSecurityGroups(ctx, e2eCtx, groups.ListOpts{Tags: clusterName})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(securityGroupsList).To(HaveLen(3))
 		})
@@ -584,7 +584,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			var plist []ports.Port
 			var err error
 			Eventually(func() int {
-				plist, err = shared.DumpOpenStackPorts(e2eCtx, ports.ListOpts{Description: "primary", Tags: testTag})
+				plist, err = shared.DumpOpenStackPorts(ctx, e2eCtx, ports.ListOpts{Description: "primary", Tags: testTag})
 				Expect(err).To(BeNil())
 				return len(plist)
 			}, e2eCtx.E2EConfig.GetIntervals(specName, "wait-worker-nodes")...).Should(Equal(1))
@@ -595,7 +595,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 
 			// assert trunked port is created.
 			Eventually(func() int {
-				plist, err = shared.DumpOpenStackPorts(e2eCtx, ports.ListOpts{Description: "trunked", Tags: testTag})
+				plist, err = shared.DumpOpenStackPorts(ctx, e2eCtx, ports.ListOpts{Description: "trunked", Tags: testTag})
 				Expect(err).To(BeNil())
 				return len(plist)
 			}, e2eCtx.E2EConfig.GetIntervals(specName, "wait-worker-nodes")...).Should(Equal(1))
@@ -606,7 +606,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			// assert trunk data.
 			var trunk *trunks.Trunk
 			Eventually(func() int {
-				trunk, err = shared.DumpOpenStackTrunks(e2eCtx, trunkedPort.ID)
+				trunk, err = shared.DumpOpenStackTrunks(ctx, e2eCtx, trunkedPort.ID)
 				Expect(err).To(BeNil())
 				Expect(trunk).NotTo(BeNil())
 				return 1
@@ -615,14 +615,14 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 
 			// assert port level security group is created by name using SecurityGroupFilters
 
-			securityGroupsList, err := shared.DumpOpenStackSecurityGroups(e2eCtx, groups.ListOpts{Name: testSecurityGroupName})
+			securityGroupsList, err := shared.DumpOpenStackSecurityGroups(ctx, e2eCtx, groups.ListOpts{Name: testSecurityGroupName})
 			Expect(err).NotTo(HaveOccurred())
 			Expect(securityGroupsList).To(HaveLen(1))
 
 			// Testing subports
 			shared.Logf("Create a new port and add it as a subport of the trunk")
 
-			providerClient, clientOpts, _, err := shared.GetTenantProviderClient(e2eCtx)
+			providerClient, clientOpts, _, err := shared.GetTenantProviderClient(ctx, e2eCtx)
 			Expect(err).To(BeNil(), "Cannot create providerClient")
 
 			networkClient, err := openstack.NewNetworkV2(providerClient, gophercloud.EndpointOpts{
@@ -631,6 +631,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			Expect(err).To(BeNil(), "Cannot create network client")
 
 			networksList, err := shared.DumpOpenStackNetworks(
+				ctx,
 				e2eCtx,
 				networks.ListOpts{
 					TenantID: securityGroupsList[0].TenantID,
@@ -678,7 +679,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			machine := machines[0]
 
 			shared.Logf("Fetching serverID")
-			allServers, err := shared.DumpOpenStackServers(e2eCtx, servers.ListOpts{Name: machine.Name})
+			allServers, err := shared.DumpOpenStackServers(ctx, e2eCtx, servers.ListOpts{Name: machine.Name})
 			Expect(err).To(BeNil())
 			Expect(allServers).To(HaveLen(1))
 			serverID := allServers[0].ID
@@ -734,7 +735,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 
 			shared.Logf("Creating additional networks")
 
-			extraNet1, err = shared.CreateOpenStackNetwork(e2eCtx, fmt.Sprintf("%s-extraNet1", namespace.Name), "10.14.0.0/24")
+			extraNet1, err = shared.CreateOpenStackNetwork(ctx, e2eCtx, fmt.Sprintf("%s-extraNet1", namespace.Name), "10.14.0.0/24")
 			Expect(err).NotTo(HaveOccurred())
 			postClusterCleanup = append(postClusterCleanup, func(ctx context.Context) {
 				shared.Logf("Deleting additional network %s", extraNet1.Name)
@@ -742,7 +743,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 				Expect(err).NotTo(HaveOccurred())
 			})
 
-			extraNet2, err = shared.CreateOpenStackNetwork(e2eCtx, fmt.Sprintf("%s-extraNet2", namespace.Name), "10.14.1.0/24")
+			extraNet2, err = shared.CreateOpenStackNetwork(ctx, e2eCtx, fmt.Sprintf("%s-extraNet2", namespace.Name), "10.14.1.0/24")
 			Expect(err).NotTo(HaveOccurred())
 			postClusterCleanup = append(postClusterCleanup, func(ctx context.Context) {
 				shared.Logf("Deleting additional network %s", extraNet2.Name)
@@ -798,7 +799,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 				instanceID := getInstanceIDForMachine(machine)
 
 				shared.Logf("Fetching ports for instance %s", instanceID)
-				ports, err := shared.DumpOpenStackPorts(e2eCtx, ports.ListOpts{
+				ports, err := shared.DumpOpenStackPorts(ctx, e2eCtx, ports.ListOpts{
 					DeviceID: instanceID,
 				})
 				Expect(err).NotTo(HaveOccurred())
@@ -856,11 +857,11 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			})
 
 			shared.Logf("Looking for failure event to be reported")
-			Eventually(func() bool {
-				eventList := getEvents(namespace.Name)
+			Eventually(func(ctx SpecContext) bool {
+				eventList := getEvents(ctx, namespace.Name)
 				azError := "The requested availability zone is not available"
-				return isErrorEventExists(namespace.Name, mdInvalidAZName, "FailedCreateServer", azError, eventList)
-			}, e2eCtx.E2EConfig.GetIntervals(specName, "wait-worker-nodes")...).Should(BeTrue())
+				return isErrorEventExists(ctx, namespace.Name, mdInvalidAZName, "FailedCreateServer", azError, eventList)
+			}, e2eCtx.E2EConfig.GetIntervals(specName, "wait-worker-nodes")...).WithContext(ctx).Should(BeTrue())
 		})
 	})
 
@@ -888,7 +889,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			// and we don't have to wait.
 			Eventually(func() []string {
 				shared.Logf("Waiting for the alternate AZ '%s' to be created", failureDomainAlt)
-				return shared.GetComputeAvailabilityZones(e2eCtx)
+				return shared.GetComputeAvailabilityZones(ctx, e2eCtx)
 			}, e2eCtx.E2EConfig.GetIntervals(specName, "wait-alt-az")...).Should(ContainElement(failureDomainAlt))
 
 			shared.Logf("Creating a cluster")
@@ -963,7 +964,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			for _, machine := range allMachines {
 				machineNames.Insert(machine.Spec.InfrastructureRef.Name)
 			}
-			allServers, err := shared.GetOpenStackServers(e2eCtx, cluster, machineNames)
+			allServers, err := shared.GetOpenStackServers(ctx, e2eCtx, cluster, machineNames)
 			Expect(err).NotTo(HaveOccurred())
 
 			allServerNames := make([]string, 0, len(allServers))
@@ -995,9 +996,9 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 
 				// nova.objects.BlockDeviceMappingList.bdms_by_instance_uuid does not guarantee order of the volumes
 				// so we need to find the boot volume by checking the "bootable" flag for now.
-				firstVolumeFound, err := shared.GetOpenStackVolume(e2eCtx, volumes[0].ID)
+				firstVolumeFound, err := shared.GetOpenStackVolume(ctx, e2eCtx, volumes[0].ID)
 				Expect(err).NotTo(HaveOccurred(), "failed to get OpenStack volume %s for machine %s", volumes[0].ID, machine.Name)
-				secondVolumeFound, err := shared.GetOpenStackVolume(e2eCtx, volumes[1].ID)
+				secondVolumeFound, err := shared.GetOpenStackVolume(ctx, e2eCtx, volumes[1].ID)
 				Expect(err).NotTo(HaveOccurred(), "failed to get OpenStack volume %s for machine %s", volumes[1].ID, machine.Name)
 
 				rootVolume := firstVolumeFound
@@ -1121,14 +1122,14 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 
 			shared.Logf("Looking for load balancer for cluster %s", clusterName)
 			expectedLBName := fmt.Sprintf("k8s-clusterapi-cluster-%s-%s-kubeapi", namespace.Name, clusterName)
-			loadBalancers, err := shared.DumpOpenStackLoadBalancers(e2eCtx, loadbalancers.ListOpts{
+			loadBalancers, err := shared.DumpOpenStackLoadBalancers(ctx, e2eCtx, loadbalancers.ListOpts{
 				Name: expectedLBName,
 			})
 			Expect(err).NotTo(HaveOccurred())
 
 			if len(loadBalancers) == 0 {
 				shared.Logf("Load balancer not found by name, trying by tags")
-				loadBalancers, err = shared.DumpOpenStackLoadBalancers(e2eCtx, loadbalancers.ListOpts{
+				loadBalancers, err = shared.DumpOpenStackLoadBalancers(ctx, e2eCtx, loadbalancers.ListOpts{
 					Tags: []string{clusterName},
 				})
 				Expect(err).NotTo(HaveOccurred())
@@ -1139,7 +1140,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			shared.Logf("Found load balancer %s with ID %s", loadBalancer.Name, loadBalancer.ID)
 
 			shared.Logf("Looking for health monitors for load balancer %s", loadBalancer.ID)
-			monitorList, err := shared.DumpOpenStackLoadBalancerMonitors(e2eCtx, monitors.ListOpts{})
+			monitorList, err := shared.DumpOpenStackLoadBalancerMonitors(ctx, e2eCtx, monitors.ListOpts{})
 			Expect(err).NotTo(HaveOccurred())
 
 			expectedMonitorName := fmt.Sprintf("%s-6443", loadBalancer.Name)
@@ -1173,15 +1174,15 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 				return e2eCtx.Environment.BootstrapClusterProxy.GetClient().Update(ctx, openStackCluster)
 			}, "30s", "1s").Should(Succeed())
 
-			Eventually(func() (bool, error) {
-				updatedMonitor, err := shared.GetOpenStackLoadBalancerMonitor(e2eCtx, clusterMonitor.ID)
+			Eventually(func(ctx SpecContext) (bool, error) {
+				updatedMonitor, err := shared.GetOpenStackLoadBalancerMonitor(ctx, e2eCtx, clusterMonitor.ID)
 				if err != nil {
 					return false, err
 				}
 				return updatedMonitor.Delay == 20 && updatedMonitor.MaxRetries == 4, nil
-			}, e2eCtx.E2EConfig.GetIntervals(specName, "wait-cluster")...).Should(BeTrue(), "Monitor should be updated with new configuration")
+			}, e2eCtx.E2EConfig.GetIntervals(specName, "wait-cluster")...).WithContext(ctx).Should(BeTrue(), "Monitor should be updated with new configuration")
 
-			finalMonitor, err := shared.GetOpenStackLoadBalancerMonitor(e2eCtx, clusterMonitor.ID)
+			finalMonitor, err := shared.GetOpenStackLoadBalancerMonitor(ctx, e2eCtx, clusterMonitor.ID)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(finalMonitor.Delay).To(Equal(20), "Monitor delay should be updated")
 			Expect(finalMonitor.MaxRetries).To(Equal(4), "Monitor maxRetries should be updated")
@@ -1200,18 +1201,18 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 				}
 				openStackCluster.Annotations["test.e2e/monitor-update"] = fmt.Sprintf("%d", time.Now().Unix())
 				return e2eCtx.Environment.BootstrapClusterProxy.GetClient().Update(ctx, openStackCluster)
-			}, "30s", "1s").Should(Succeed())
+			}, "30s", "1s").WithContext(ctx).Should(Succeed())
 
-			Eventually(func() (bool, error) {
-				revertedMonitor, err := shared.GetOpenStackLoadBalancerMonitor(e2eCtx, clusterMonitor.ID)
+			Eventually(func(ctx SpecContext) (bool, error) {
+				revertedMonitor, err := shared.GetOpenStackLoadBalancerMonitor(ctx, e2eCtx, clusterMonitor.ID)
 				if err != nil {
 					return false, err
 				}
 				return revertedMonitor.Delay == 10 && revertedMonitor.Timeout == 5 &&
 					revertedMonitor.MaxRetries == 5 && revertedMonitor.MaxRetriesDown == 3, nil
-			}, e2eCtx.E2EConfig.GetIntervals(specName, "wait-cluster")...).Should(BeTrue(), "Monitor should revert to all default values when configuration is removed")
+			}, e2eCtx.E2EConfig.GetIntervals(specName, "wait-cluster")...).WithContext(ctx).Should(BeTrue(), "Monitor should revert to all default values when configuration is removed")
 
-			revertedMonitor, err := shared.GetOpenStackLoadBalancerMonitor(e2eCtx, clusterMonitor.ID)
+			revertedMonitor, err := shared.GetOpenStackLoadBalancerMonitor(ctx, e2eCtx, clusterMonitor.ID)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(revertedMonitor.Delay).To(Equal(10), "Monitor delay should revert to default value (10)")
 			Expect(revertedMonitor.Timeout).To(Equal(5), "Monitor timeout should revert to default value (5)")
@@ -1265,10 +1266,10 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			// Wait for the worker port to appear in OpenStack.
 			shared.Logf("Waiting for worker port to be created in OpenStack")
 			var portList []ports.Port
-			Eventually(func() int {
-				portList, _ = shared.DumpOpenStackPorts(e2eCtx, ports.ListOpts{Description: "aap-port", Tags: testTag})
+			Eventually(func(ctx SpecContext) int {
+				portList, _ = shared.DumpOpenStackPorts(ctx, e2eCtx, ports.ListOpts{Description: "aap-port", Tags: testTag})
 				return len(portList)
-			}, e2eCtx.E2EConfig.GetIntervals(specName, "wait-worker-nodes")...).Should(Equal(1))
+			}, e2eCtx.E2EConfig.GetIntervals(specName, "wait-worker-nodes")...).WithContext(ctx).Should(Equal(1))
 			workerPort := portList[0]
 			shared.Logf("Port created: %s", workerPort.ID)
 
@@ -1311,7 +1312,7 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 			// Helper to get a fresh Neutron client and verify allowedAddressPairs on the port.
 			verifyNeutronPort := func(expectedIPs ...string) {
 				GinkgoHelper()
-				providerClient, clientOpts, _, err := shared.GetTenantProviderClient(e2eCtx)
+				providerClient, clientOpts, _, err := shared.GetTenantProviderClient(ctx, e2eCtx)
 				Expect(err).To(BeNil(), "cannot get OpenStack provider client")
 				networkClient, err := openstack.NewNetworkV2(providerClient, gophercloud.EndpointOpts{
 					Region: clientOpts.RegionName,
@@ -1371,9 +1372,9 @@ func defaultConfigCluster(clusterName, namespace string) clusterctl.ConfigCluste
 	}
 }
 
-func getEvents(namespace string) *corev1.EventList {
+func getEvents(ctx context.Context, namespace string) *corev1.EventList {
 	eventsList := &corev1.EventList{}
-	if err := e2eCtx.Environment.BootstrapClusterProxy.GetClient().List(context.TODO(), eventsList, crclient.InNamespace(namespace), crclient.MatchingLabels{}); err != nil {
+	if err := e2eCtx.Environment.BootstrapClusterProxy.GetClient().List(ctx, eventsList, crclient.InNamespace(namespace), crclient.MatchingLabels{}); err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "Got error while fetching events of namespace: %s, %s \n", namespace, err.Error())
 	}
 
@@ -1389,10 +1390,10 @@ func getInstanceIDForMachine(machine *clusterv1.Machine) string {
 	return providerIDSplit[1]
 }
 
-func isErrorEventExists(namespace, machineDeploymentName, eventReason, errorMsg string, eList *corev1.EventList) bool {
+func isErrorEventExists(ctx context.Context, namespace, machineDeploymentName, eventReason, errorMsg string, eList *corev1.EventList) bool {
 	ctrlClient := e2eCtx.Environment.BootstrapClusterProxy.GetClient()
 	machineDeployment := &clusterv1.MachineDeployment{}
-	if err := ctrlClient.Get(context.TODO(), apimachinerytypes.NamespacedName{Namespace: namespace, Name: machineDeploymentName}, machineDeployment); err != nil {
+	if err := ctrlClient.Get(ctx, apimachinerytypes.NamespacedName{Namespace: namespace, Name: machineDeploymentName}, machineDeployment); err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "Got error while getting machinedeployment %s \n", machineDeploymentName)
 		return false
 	}
@@ -1404,7 +1405,7 @@ func isErrorEventExists(namespace, machineDeploymentName, eventReason, errorMsg 
 	}
 
 	openStackMachineList := &infrav1.OpenStackMachineList{}
-	if err := ctrlClient.List(context.TODO(), openStackMachineList, crclient.InNamespace(namespace), crclient.MatchingLabels(selector)); err != nil {
+	if err := ctrlClient.List(ctx, openStackMachineList, crclient.InNamespace(namespace), crclient.MatchingLabels(selector)); err != nil {
 		_, _ = fmt.Fprintf(GinkgoWriter, "Got error while getting openstackmachines of machinedeployment: %s, %s \n", machineDeploymentName, err.Error())
 		return false
 	}

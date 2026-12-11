@@ -19,8 +19,6 @@ limitations under the License.
 package e2e
 
 import (
-	"context"
-
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"k8s.io/utils/ptr"
@@ -34,7 +32,7 @@ import (
 )
 
 var _ = Describe("When following the Cluster API quick-start with ClusterClass [PR-Blocking] [ClusterClass]", func() {
-	capi_e2e.QuickStartSpec(context.TODO(), func() capi_e2e.QuickStartSpecInput {
+	capi_e2e.QuickStartSpec(ctx, func() capi_e2e.QuickStartSpecInput {
 		return capi_e2e.QuickStartSpecInput{
 			E2EConfig:             e2eCtx.E2EConfig,
 			ClusterctlConfigPath:  e2eCtx.Environment.ClusterctlConfigPath,
@@ -44,7 +42,6 @@ var _ = Describe("When following the Cluster API quick-start with ClusterClass [
 			Flavor:                ptr.To(shared.FlavorTopology),
 			PostMachinesProvisioned: func(proxy framework.ClusterProxy, namespace, clusterName string) {
 				shared.Logf("Verifying OpenStackClusterTemplate metadata propagation to OpenStackCluster")
-				ctx := context.TODO()
 				k8sClient := proxy.GetClient()
 
 				cluster := &clusterv1.Cluster{}

@@ -19,8 +19,6 @@ limitations under the License.
 package e2e
 
 import (
-	"context"
-
 	. "github.com/onsi/ginkgo/v2"
 	capie2e "sigs.k8s.io/cluster-api/test/e2e"
 
@@ -34,7 +32,7 @@ var _ = Describe("When testing Cluster API provider Openstack working on [self-h
 		setDownloadE2EImageEnvVar()
 	})
 
-	capie2e.SelfHostedSpec(context.TODO(), func() capie2e.SelfHostedSpecInput {
+	capie2e.SelfHostedSpec(ctx, func() capie2e.SelfHostedSpecInput {
 		return capie2e.SelfHostedSpecInput{
 			E2EConfig:             e2eCtx.E2EConfig,
 			ClusterctlConfigPath:  e2eCtx.Environment.ClusterctlConfigPath,

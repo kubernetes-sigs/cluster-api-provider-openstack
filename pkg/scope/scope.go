@@ -47,13 +47,13 @@ type Factory interface {
 
 // Scope contains arguments common to most operations.
 type Scope interface {
-	NewComputeClient() (clients.ComputeClient, error)
+	NewComputeClient(ctx context.Context) (clients.ComputeClient, error)
 	NewVolumeClient() (clients.VolumeClient, error)
 	NewImageClient() (clients.ImageClient, error)
 	NewNetworkClient() (clients.NetworkClient, error)
 	NewLbClient() (clients.LbClient, error)
 	ProjectID() string
-	ExtractToken() (*tokens.Token, error)
+	ExtractToken(context.Context) (*tokens.Token, error)
 }
 
 // WithLogger extends Scope with a logger.
