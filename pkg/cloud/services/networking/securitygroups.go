@@ -317,6 +317,9 @@ func getRulesFromSpecs(remoteManagedGroups map[string]string, securityGroupRules
 		}
 		r := resolvedSecurityGroupRuleSpec{
 			Direction: rule.Direction,
+			// etherType is optional in the API but required by gophercloud's
+			// rule create options, so apply Neutron's default when omitted.
+			EtherType: securityGroupRuleEtherTypeIPv4,
 		}
 		if rule.Description != nil {
 			r.Description = *rule.Description

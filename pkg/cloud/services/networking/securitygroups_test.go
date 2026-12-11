@@ -130,12 +130,14 @@ func TestGetRulesFromSpecs(t *testing.T) {
 			},
 			wantRules: []resolvedSecurityGroupRuleSpec{
 				{
+					EtherType:     "IPv4",
 					Protocol:      "tcp",
 					PortRangeMin:  22,
 					PortRangeMax:  22,
 					RemoteGroupID: "1",
 				},
 				{
+					EtherType:     "IPv4",
 					Protocol:      "tcp",
 					PortRangeMin:  22,
 					PortRangeMax:  22,
@@ -160,6 +162,7 @@ func TestGetRulesFromSpecs(t *testing.T) {
 			},
 			wantRules: []resolvedSecurityGroupRuleSpec{
 				{
+					EtherType:     "IPv4",
 					Protocol:      "tcp",
 					PortRangeMin:  22,
 					PortRangeMax:  22,
@@ -183,10 +186,33 @@ func TestGetRulesFromSpecs(t *testing.T) {
 			},
 			wantRules: []resolvedSecurityGroupRuleSpec{
 				{
+					EtherType:      "IPv4",
 					Protocol:       "tcp",
 					PortRangeMin:   22,
 					PortRangeMax:   22,
 					RemoteIPPrefix: "0.0.0.0/0",
+				},
+			},
+		},
+		{
+			name:                "Explicit etherType is kept",
+			remoteManagedGroups: map[string]string{},
+			clusterNodesSecurityGroupRules: []infrav1.SecurityGroupRuleSpec{
+				{
+					EtherType:      ptr.To("IPv6"),
+					Protocol:       ptr.To("tcp"),
+					PortRangeMin:   ptr.To[int32](22),
+					PortRangeMax:   ptr.To[int32](22),
+					RemoteIPPrefix: ptr.To("::/0"),
+				},
+			},
+			wantRules: []resolvedSecurityGroupRuleSpec{
+				{
+					EtherType:      "IPv6",
+					Protocol:       "tcp",
+					PortRangeMin:   22,
+					PortRangeMax:   22,
+					RemoteIPPrefix: "::/0",
 				},
 			},
 		},
@@ -205,6 +231,7 @@ func TestGetRulesFromSpecs(t *testing.T) {
 			},
 			wantRules: []resolvedSecurityGroupRuleSpec{
 				{
+					EtherType:    "IPv4",
 					Protocol:     "tcp",
 					PortRangeMin: 22,
 					PortRangeMax: 22,
