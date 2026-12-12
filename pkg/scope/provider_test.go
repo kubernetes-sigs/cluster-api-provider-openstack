@@ -19,6 +19,7 @@ package scope
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/gophercloud/utils/v2/openstack/clientconfig"
 	corev1 "k8s.io/api/core/v1"
@@ -207,16 +208,17 @@ func TestGetScopeCacheKey(t *testing.T) {
 	}
 	otherCACert := []byte("-----BEGIN CERTIFICATE-----\nMIIC...\n-----END CERTIFICATE-----\n")
 
-	baseKey, err := getScopeCacheKey(newCloud(t), "", testCACert)
+	baseKey, err := getScopeCacheKey(newCloud(t), "", testCACert, 0)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
 	tests := []struct {
-		name       string
-		regionName string
-		caCert     []byte
-		wantSame   bool
+		name           string
+		regionName     string
+		caCert         []byte
+		requestTimeout time.Duration
+		wantSame       bool
 	}{
 		{
 			name:     "same inputs give the same key",
@@ -241,12 +243,17 @@ func TestGetScopeCacheKey(t *testing.T) {
 		{
 			name: "missing CA certificate gives a different key",
 		},
+		{
+			name:           "different request timeout gives a different key",
+			caCert:         testCACert,
+			requestTimeout: DefaultOpenStackRequestTimeout,
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			key, err := getScopeCacheKey(newCloud(t), tt.regionName, tt.caCert)
+			key, err := getScopeCacheKey(newCloud(t), tt.regionName, tt.caCert, tt.requestTimeout)
 			if err != nil {
 				t.Fatalf("unexpected error: %v", err)
 			}
