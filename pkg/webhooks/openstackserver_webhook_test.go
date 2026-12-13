@@ -22,6 +22,7 @@ import (
 
 	. "github.com/onsi/gomega"
 	admissionv1 "k8s.io/api/admission/v1"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
@@ -125,6 +126,70 @@ func TestOpenStackServer_ValidateUpdate(t *testing.T) {
 				g.Expect(err).NotTo(HaveOccurred())
 			}
 			// Nothing emits warnings yet
+			g.Expect(warn).To(BeEmpty())
+		})
+	}
+}
+
+func TestOpenStackServer_ValidateCreate(t *testing.T) {
+	tests := []struct {
+		name    string
+		server  *infrav1alpha1.OpenStackServer
+		wantErr bool
+	}{
+		{
+			name: "FloatingIPPoolRef without apiGroup",
+			server: &infrav1alpha1.OpenStackServer{
+				Spec: infrav1alpha1.OpenStackServerSpec{
+					Flavor: ptr.To("m1.small"),
+					FloatingIPPoolRef: &corev1.TypedLocalObjectReference{
+						Kind: "OpenStackFloatingIPPool",
+						Name: "pool",
+					},
+				},
+			},
+			wantErr: true,
+		},
+		{
+			name: "FloatingIPPoolRef with empty apiGroup",
+			server: &infrav1alpha1.OpenStackServer{
+				Spec: infrav1alpha1.OpenStackServerSpec{
+					Flavor: ptr.To("m1.small"),
+					FloatingIPPoolRef: &corev1.TypedLocalObjectReference{
+						APIGroup: ptr.To(""),
+						Kind:     "OpenStackFloatingIPPool",
+						Name:     "pool",
+					},
+				},
+			},
+			wantErr: true,
+		},
+		{
+			name: "FloatingIPPoolRef with apiGroup",
+			server: &infrav1alpha1.OpenStackServer{
+				Spec: infrav1alpha1.OpenStackServerSpec{
+					Flavor: ptr.To("m1.small"),
+					FloatingIPPoolRef: &corev1.TypedLocalObjectReference{
+						APIGroup: ptr.To(infrav1alpha1.SchemeGroupVersion.Group),
+						Kind:     "OpenStackFloatingIPPool",
+						Name:     "pool",
+					},
+				},
+			},
+			wantErr: false,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g := NewWithT(t)
+
+			webhook := &openStackServerWebhook{}
+			warn, err := webhook.ValidateCreate(context.TODO(), tt.server)
+			if tt.wantErr {
+				g.Expect(err).To(HaveOccurred())
+			} else {
+				g.Expect(err).NotTo(HaveOccurred())
+			}
 			g.Expect(warn).To(BeEmpty())
 		})
 	}
