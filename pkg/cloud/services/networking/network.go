@@ -456,6 +456,9 @@ func (s *Service) GetNetworkSubnetByParam(networkID string, param *infrav1.Subne
 		if capoerrors.IsNotFound(err) {
 			return nil, capoerrors.ErrNoMatches
 		}
+		if err != nil {
+			return nil, err
+		}
 
 		if networkID != "" && subnet.NetworkID != networkID {
 			s.scope.Logger().V(4).Info("Subnet specified by ID does not belong to the given network", "subnetID", subnet.ID, "networkID", networkID)

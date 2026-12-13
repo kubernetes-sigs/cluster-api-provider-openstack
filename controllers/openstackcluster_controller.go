@@ -720,24 +720,23 @@ func resolveLoadBalancerNetwork(openStackCluster *infrav1.OpenStackCluster, netw
 		// Filter out only relevant subnets specified by the spec
 		lbNetStatus.Subnets = []infrav1.Subnet{}
 		for _, s := range lbSpec.Subnets {
-			matchFound := false
-			for _, subnetID := range lbNet.Subnets {
-				subnet, err := networkingService.GetSubnetByParam(&s)
-				if s.ID != nil && subnetID == *s.ID && err == nil {
-					matchFound = true
-					lbNetStatus.Subnets = append(
-						lbNetStatus.Subnets, infrav1.Subnet{
-							ID:   subnet.ID,
-							Name: subnet.Name,
-							CIDR: subnet.CIDR,
-							Tags: subnet.Tags,
-						})
+			subnet, err := networkingService.GetNetworkSubnetByParam(lbNet.ID, &s)
+			if err != nil {
+				if errors.Is(err, capoerrors.ErrNoMatches) {
+					err = fmt.Errorf("no subnet match was found in the specified network (specified subnet: %v, available subnets: %v)", s, lbNet.Subnets)
+				} else {
+					err = fmt.Errorf("failed to find load balancer subnet: %w", err)
 				}
+				handleUpdateOSCError(openStackCluster, err)
+				return err
 			}
-			if !matchFound {
-				handleUpdateOSCError(openStackCluster, fmt.Errorf("no subnet match was found in the specified network (specified subnet: %v, available subnets: %v)", s, lbNet.Subnets))
-				return fmt.Errorf("no subnet match was found in the specified network (specified subnet: %v, available subnets: %v)", s, lbNet.Subnets)
-			}
+			lbNetStatus.Subnets = append(
+				lbNetStatus.Subnets, infrav1.Subnet{
+					ID:   subnet.ID,
+					Name: subnet.Name,
+					CIDR: subnet.CIDR,
+					Tags: subnet.Tags,
+				})
 		}
 	} else {
 		lbNetStatus.ID = openStackCluster.Status.Network.ID
