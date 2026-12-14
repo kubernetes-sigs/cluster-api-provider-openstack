@@ -396,7 +396,12 @@ func (r *OpenStackFloatingIPPoolReconciler) getIP(ctx context.Context, scope *sc
 	defer func() {
 		tag := pool.GetFloatingIPTag()
 
-		err := wait.ExponentialBackoffWithContext(ctx, backoff, func(context.Context) (bool, error) {
+		// This allows floating IPs to be tagged without being interrupted by external cancellation to avoid
+		// creating duplicate floating IPs.
+		tagCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second*10)
+		defer cancel()
+
+		err := wait.ExponentialBackoffWithContext(tagCtx, backoff, func(ctx context.Context) (bool, error) {
 			if err := networkingService.TagFloatingIP(ctx, fp.FloatingIP, tag); err != nil {
 				scope.Logger().Error(err, "Failed to tag floating IP, retrying", "ip", fp.FloatingIP, "tag", tag)
 				return false, err

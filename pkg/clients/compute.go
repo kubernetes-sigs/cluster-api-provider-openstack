@@ -74,7 +74,7 @@ type ComputeClient interface {
 	WithMicroversion(required string) (ComputeClient, error)
 }
 
-var _ ComputeClient = &computeClient{}
+var _ ComputeClient = computeClient{}
 
 type computeClient struct {
 	client     *gophercloud.ServiceClient
@@ -222,7 +222,7 @@ func (c computeClient) WithMicroversion(required string) (ComputeClient, error) 
 
 type computeErrorClient struct{ error }
 
-var _ ComputeClient = &computeClient{}
+var _ ComputeClient = computeErrorClient{}
 
 // NewComputeErrorClient returns a ComputeClient in which every method returns the given error.
 func NewComputeErrorClient(e error) ComputeClient {

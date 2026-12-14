@@ -126,6 +126,9 @@ func (s *Service) DeleteTrunk(ctx context.Context, eventObject runtime.Object, p
 		return nil
 	}
 	// Delete sub-ports if trunk is associated with sub-ports
+	// TODO: RemoveTrunkSubports removes all sub-ports from the trunk before
+	// deleting their ports. If port deletion fails, the next
+	// reconciliation cannot discover the remaining ports, leaking them.
 	err = wait.PollUntilContextTimeout(ctx, retryIntervalSubportDelete, timeoutTrunkDelete, true, func(pollCtx context.Context) (bool, error) {
 		if err := s.RemoveTrunkSubports(pollCtx, trunkInfo[0].ID); err != nil {
 			if capoerrors.IsNotFound(err) || capoerrors.IsConflict(err) || capoerrors.IsRetryable(err) {
