@@ -207,6 +207,12 @@ variables:
   # Pick a version that has a kind node image available. This is used in clusterctl upgrade tests.
   KUBERNETES_KIND_VERSION: "v1.34.0"
   KUBERNETES_VERSION: "v1.36.1"
+  # The Kubernetes version baked into the pre-built images (ubuntu and the
+  # custom Flatcar image from image-builder). These images have to be built and
+  # uploaded manually, so this is only refreshed when needed. It is used by the
+  # tests that cannot use the Flatcar sysext, which downloads any KUBERNETES_VERSION at boot.
+  # The OPENSTACK_IMAGE_URL and OPENSTACK_FLATCAR_IMAGE_URL below must match this.
+  KUBERNETES_VERSION_PREBUILT: "v1.36.1"
   KUBERNETES_VERSION_UPGRADE_FROM: "v1.35.0"
   KUBERNETES_VERSION_UPGRADE_TO: "v1.36.1"
   AUTOSCALER_VERSION: "v1.35.0"
@@ -247,7 +253,8 @@ variables:
   CONFORMANCE_WORKER_MACHINE_COUNT: "5"
   CONFORMANCE_CONTROL_PLANE_MACHINE_COUNT: "1"
   E2E_IMAGE_URL: "http://10.0.3.15/capo-e2e-image.tar"
-  # The default user for SSH connections from bastion to machines
+  # The default user for SSH connections from bastion to machines.
+  # Machines using ignition (Flatcar) always use "core".
   SSH_USER_MACHINE: "ubuntu"
   CLUSTER_TOPOLOGY: "true"
   EXP_KUBEADM_BOOTSTRAP_FORMAT_IGNITION: "true"
