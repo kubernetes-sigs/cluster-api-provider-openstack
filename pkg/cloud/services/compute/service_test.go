@@ -17,6 +17,7 @@ limitations under the License.
 package compute
 
 import (
+	"context"
 	"testing"
 
 	"github.com/go-logr/logr/testr"
@@ -34,9 +35,9 @@ type countingScope struct {
 	compute, volume, image, network int
 }
 
-func (c *countingScope) NewComputeClient() (clients.ComputeClient, error) {
+func (c *countingScope) NewComputeClient(ctx context.Context) (clients.ComputeClient, error) {
 	c.compute++
-	return c.Scope.NewComputeClient()
+	return c.Scope.NewComputeClient(ctx)
 }
 
 func (c *countingScope) NewVolumeClient() (clients.VolumeClient, error) {
@@ -63,7 +64,7 @@ func TestService_ClientGettersReuseClient(t *testing.T) {
 	g.Expect(err).NotTo(HaveOccurred())
 
 	for range 2 {
-		s.getComputeClient()
+		s.getComputeClient(t.Context())
 		s.getVolumeClient()
 		s.getImageClient()
 		_, err := s.getNetworkingService()

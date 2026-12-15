@@ -17,6 +17,7 @@ limitations under the License.
 package compute
 
 import (
+	"context"
 	"fmt"
 
 	"sigs.k8s.io/cluster-api-provider-openstack/pkg/clients"
@@ -39,9 +40,9 @@ func NewService(scope *scope.WithLogger) (*Service, error) {
 	}, nil
 }
 
-func (s *Service) getComputeClient() clients.ComputeClient {
+func (s *Service) getComputeClient(ctx context.Context) clients.ComputeClient {
 	if s._computeClient == nil {
-		computeClient, err := s.scope.NewComputeClient()
+		computeClient, err := s.scope.NewComputeClient(ctx)
 		if err != nil {
 			return clients.NewComputeErrorClient(err)
 		}

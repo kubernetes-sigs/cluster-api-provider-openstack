@@ -17,7 +17,6 @@ limitations under the License.
 package scope
 
 import (
-	"context"
 	"testing"
 
 	"github.com/gophercloud/utils/v2/openstack/clientconfig"
@@ -71,7 +70,7 @@ func createTestSecret(name string, data map[string][]byte) *corev1.Secret {
 // TestGetCloudFromSecret_SuccessWithCACert tests successful cloud retrieval when CA certificate is present.
 func TestGetCloudFromSecret_SuccessWithCACert(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	secretName := "os-cred"
 	secret := createTestSecret(secretName, map[string][]byte{
@@ -96,7 +95,7 @@ func TestGetCloudFromSecret_SuccessWithCACert(t *testing.T) {
 // TestGetCloudFromSecret_SuccessWithoutCACert tests successful cloud retrieval when CA certificate is not present.
 func TestGetCloudFromSecret_SuccessWithoutCACert(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	secretName := "os-cred-no-ca" //nolint:gosec
 	secret := createTestSecret(secretName, map[string][]byte{
@@ -120,7 +119,7 @@ func TestGetCloudFromSecret_SuccessWithoutCACert(t *testing.T) {
 // TestGetCloudFromSecret_MissingSecret tests error handling when the secret does not exist.
 func TestGetCloudFromSecret_MissingSecret(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	c := fake.NewClientBuilder().WithScheme(buildCoreScheme(t)).Build()
 
@@ -133,7 +132,7 @@ func TestGetCloudFromSecret_MissingSecret(t *testing.T) {
 // TestGetCloudFromSecret_MissingCloudsKey tests error handling when the clouds.yaml key is missing from the secret.
 func TestGetCloudFromSecret_MissingCloudsKey(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	secretName := "no-clouds"
 	secret := createTestSecret(secretName, map[string][]byte{
@@ -152,7 +151,7 @@ func TestGetCloudFromSecret_MissingCloudsKey(t *testing.T) {
 // TestGetCloudFromSecret_EmptyCloudName tests error handling when cloudName is empty.
 func TestGetCloudFromSecret_EmptyCloudName(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	secretName := "any"
 	secret := createTestSecret(secretName, map[string][]byte{
@@ -170,7 +169,7 @@ func TestGetCloudFromSecret_EmptyCloudName(t *testing.T) {
 // TestGetCloudFromSecret_InvalidCloudName tests behavior when cloudName does not exist in clouds.yaml.
 func TestGetCloudFromSecret_InvalidCloudName(t *testing.T) {
 	t.Parallel()
-	ctx := context.Background()
+	ctx := t.Context()
 
 	secretName := "cred"
 	secret := createTestSecret(secretName, map[string][]byte{

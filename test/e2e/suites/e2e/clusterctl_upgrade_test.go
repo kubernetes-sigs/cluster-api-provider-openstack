@@ -49,7 +49,7 @@ var _ = Describe("When testing clusterctl upgrades for CAPO (v0.13=>current) and
 		capiRelease113 = "v" + capiRelease113
 	})
 
-	capi_e2e.ClusterctlUpgradeSpec(context.TODO(), func() capi_e2e.ClusterctlUpgradeSpecInput {
+	capi_e2e.ClusterctlUpgradeSpec(ctx, func() capi_e2e.ClusterctlUpgradeSpecInput {
 		return capi_e2e.ClusterctlUpgradeSpecInput{
 			E2EConfig:                         e2eCtx.E2EConfig,
 			ClusterctlConfigPath:              e2eCtx.Environment.ClusterctlConfigPath,
@@ -87,7 +87,7 @@ var _ = Describe("When testing clusterctl upgrades for CAPO (v0.14=>current) and
 		capiRelease113 = "v" + capiRelease113
 	})
 
-	capi_e2e.ClusterctlUpgradeSpec(context.TODO(), func() capi_e2e.ClusterctlUpgradeSpecInput {
+	capi_e2e.ClusterctlUpgradeSpec(ctx, func() capi_e2e.ClusterctlUpgradeSpecInput {
 		return capi_e2e.ClusterctlUpgradeSpecInput{
 			E2EConfig:                         e2eCtx.E2EConfig,
 			ClusterctlConfigPath:              e2eCtx.Environment.ClusterctlConfigPath,
@@ -125,7 +125,7 @@ var _ = Describe("When testing clusterctl upgrades for CAPO (v0.15=>current) and
 		capiRelease114 = "v" + capiRelease114
 	})
 
-	capi_e2e.ClusterctlUpgradeSpec(context.TODO(), func() capi_e2e.ClusterctlUpgradeSpecInput {
+	capi_e2e.ClusterctlUpgradeSpec(ctx, func() capi_e2e.ClusterctlUpgradeSpecInput {
 		return capi_e2e.ClusterctlUpgradeSpecInput{
 			E2EConfig:                         e2eCtx.E2EConfig,
 			ClusterctlConfigPath:              e2eCtx.Environment.ClusterctlConfigPath,

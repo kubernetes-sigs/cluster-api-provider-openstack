@@ -71,7 +71,7 @@ func (f *MockScopeFactory) NewClientScopeFromObject(_ context.Context, _ client.
 	return f, nil
 }
 
-func (f *MockScopeFactory) NewComputeClient() (clients.ComputeClient, error) {
+func (f *MockScopeFactory) NewComputeClient(_ context.Context) (clients.ComputeClient, error) {
 	return f.ComputeClient, nil
 }
 
@@ -95,6 +95,6 @@ func (f *MockScopeFactory) ProjectID() string {
 	return f.projectID
 }
 
-func (f *MockScopeFactory) ExtractToken() (*tokens.Token, error) {
+func (f *MockScopeFactory) ExtractToken(_ context.Context) (*tokens.Token, error) {
 	return &tokens.Token{ExpiresAt: time.Now().Add(24 * time.Hour)}, nil
 }

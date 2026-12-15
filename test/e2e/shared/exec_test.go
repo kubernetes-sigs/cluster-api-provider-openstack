@@ -19,7 +19,6 @@ limitations under the License.
 package e2eshared
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -82,12 +81,12 @@ func Test_commandsForMachine(t *testing.T) {
 		},
 	}
 	for _, tt := range tests {
-		t.Run(tt.name, func(_ *testing.T) {
+		t.Run(tt.name, func(t *testing.T) {
 			workingDir, err := os.Getwd()
 			if err != nil {
 				panic(err)
 			}
-			executeCommands(context.Background(), filepath.Join(workingDir, "..", "..", "..", "_artifacts"), true, "/tmp/", tt.args.machineIP, tt.args.bastionIP, "ubuntu", tt.args.commands)
+			executeCommands(t.Context(), filepath.Join(workingDir, "..", "..", "..", "_artifacts"), true, "/tmp/", tt.args.machineIP, tt.args.bastionIP, "ubuntu", tt.args.commands)
 		})
 	}
 }

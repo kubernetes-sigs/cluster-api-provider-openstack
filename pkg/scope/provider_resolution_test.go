@@ -17,7 +17,6 @@ limitations under the License.
 package scope
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -287,7 +286,7 @@ func TestNewClientScopeFromObject_Resolution(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			ctx := context.Background()
+			ctx := t.Context()
 			c := newFakeClient(localScheme, tc.objects...)
 			// Always use real factory with fake k8s client - this tests credential resolution
 			// without making OpenStack API calls

@@ -48,8 +48,8 @@ var _ = SynchronizedBeforeSuite(func(ctx context.Context) []byte {
 	shared.AllNodesBeforeSuite(e2eCtx, data)
 })
 
-var _ = SynchronizedAfterSuite(func() {
-	shared.AllNodesAfterSuite(e2eCtx)
+var _ = SynchronizedAfterSuite(func(ctx context.Context) {
+	shared.AllNodesAfterSuite(ctx, e2eCtx)
 }, func(ctx context.Context) {
 	shared.Node1AfterSuite(ctx, e2eCtx)
 })
