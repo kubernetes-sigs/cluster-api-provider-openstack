@@ -239,7 +239,9 @@ func (r *OpenStackFloatingIPPoolReconciler) reconcileDelete(ctx context.Context,
 	}
 
 	for _, ip := range diff(pool.Status.AvailableIPs, pool.Spec.PreAllocatedFloatingIPs) {
-		if err := networkingService.DeleteFloatingIP(pool, ip); err != nil {
+		// Only floating IPs created by this pool are deleted. Others, such as
+		// pre-allocated ones that were removed from the spec, are left in OpenStack.
+		if err := networkingService.DeleteFloatingIPForPool(pool, ip); err != nil {
 			return fmt.Errorf("delete floating IP: %w", err)
 		}
 		// Remove the IP from the available IPs, so we don't try to delete it again if the reconcile loop runs again
@@ -307,7 +309,10 @@ func (r *OpenStackFloatingIPPoolReconciler) reconcileIPAddresses(ctx context.Con
 
 		if controllerutil.ContainsFinalizer(ipAddress, infrav1alpha1.DeleteFloatingIPFinalizer) {
 			if pool.Spec.ReclaimPolicy == infrav1alpha1.ReclaimDelete && !contains(pool.Spec.PreAllocatedFloatingIPs, ipAddress.Spec.Address) {
-				if err = networkingService.DeleteFloatingIP(pool, ipAddress.Spec.Address); err != nil {
+				// Only floating IPs created by this pool are deleted. Others, such as
+				// pre-allocated ones that were removed from the spec, are left in
+				// OpenStack and are no longer handed out by the pool.
+				if err = networkingService.DeleteFloatingIPForPool(pool, ipAddress.Spec.Address); err != nil {
 					return fmt.Errorf("delete floating IP %q: %w", ipAddress.Spec.Address, err)
 				}
 			} else {
