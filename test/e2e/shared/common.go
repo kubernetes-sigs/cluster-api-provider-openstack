@@ -269,6 +269,27 @@ func (o OpenStackLogCollector) CollectMachineLog(ctx context.Context, management
 					title: "cloud-final",
 					cmd:   "journalctl --no-pager -u cloud-final",
 				},
+				// On images using Ignition (e.g. Flatcar) there is no cloud-init, so kubeadm is run by
+				// kubeadm.service and its output is not found in cloud-final.
+				// journalctl exits successfully when a unit does not exist, so these are harmless on other images.
+				{
+					title: "kubeadm",
+					cmd:   "journalctl --no-pager -u kubeadm.service",
+				},
+				// kubeadm.service requires coreos-metadata.service, so if the latter fails kubeadm never starts.
+				{
+					title: "coreos-metadata",
+					cmd:   "journalctl --no-pager -u coreos-metadata.service",
+				},
+				// Ignition runs in the initrd. This shows whether the provisioning config was fetched and applied.
+				{
+					title: "ignition",
+					cmd:   "journalctl --no-pager --all --identifier=ignition",
+				},
+				{
+					title: "systemd-failed-units",
+					cmd:   "systemctl list-units --failed --no-pager",
+				},
 				{
 					title: "kubelet",
 					cmd:   "journalctl --no-pager -u kubelet.service",
