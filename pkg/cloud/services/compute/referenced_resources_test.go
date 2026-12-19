@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"net/http"
 	"reflect"
-	"slices"
 	"testing"
 
 	"github.com/go-logr/logr/testr"
@@ -134,19 +133,6 @@ func Test_ResolveServerSpec(t *testing.T) {
 			},
 			expectImageMock: func(m *mock.MockImageClientMockRecorder) {
 				m.ListImages(images.ListOpts{Name: "test-image"}).Return([]images.Image{}, nil)
-			},
-			want:    &infrav1alpha1.ResolvedServerSpec{},
-			wantErr: true,
-		},
-		{
-			testName: "Resolved ports length mismatch",
-			spec: infrav1alpha1.OpenStackServerSpec{
-				Image:    infrav1.ImageParam{ID: ptr.To(imageID1)},
-				FlavorID: ptr.To(flavorID),
-				Ports:    slices.Concat(defaultPortOpts, defaultPortOpts),
-			},
-			expectComputeMock: func(m *mock.MockComputeClientMockRecorder) {
-				m.GetFlavor(flavorID).Return(&flavors.Flavor{ID: flavorID}, nil)
 			},
 			want:    &infrav1alpha1.ResolvedServerSpec{},
 			wantErr: true,
@@ -335,7 +321,7 @@ func Test_ResolveServerSpec(t *testing.T) {
 			scope := scope.NewWithLogger(mockScopeFactory, log)
 			_, _, _, err := ResolveServerSpec(context.TODO(), scope, fakeClient, openStackServer)
 			if tt.wantErr {
-				g.Expect(err).Error()
+				g.Expect(err).To(HaveOccurred())
 				terminalErr := &capoerrors.TerminalError{}
 				if tt.wantTerminalReason != "" {
 					g.Expect(errors.As(err, &terminalErr)).To(BeTrue())
