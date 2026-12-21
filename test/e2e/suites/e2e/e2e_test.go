@@ -74,17 +74,13 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 	)
 
 	createCluster := func(ctx context.Context, configCluster clusterctl.ConfigClusterInput, result *clusterctl.ApplyClusterTemplateAndWaitResult) {
-		clusterctl.ApplyClusterTemplateAndWait(ctx, clusterctl.ApplyClusterTemplateAndWaitInput{
-			ClusterProxy:                 e2eCtx.Environment.BootstrapClusterProxy,
-			ConfigCluster:                configCluster,
-			WaitForClusterIntervals:      e2eCtx.E2EConfig.GetIntervals(specName, "wait-cluster"),
-			WaitForControlPlaneIntervals: e2eCtx.E2EConfig.GetIntervals(specName, "wait-control-plane"),
-			WaitForMachineDeployments:    e2eCtx.E2EConfig.GetIntervals(specName, "wait-worker-nodes"),
-		}, result)
-
+		// Register the cleanup before creating the cluster. If creating the cluster fails or times out,
+		// e.g. because the control plane never initializes, we still want to collect the logs from the
+		// machines that were created, since those are usually what explains the failure.
+		// The cluster name comes from the config since result.Cluster may not be populated yet.
 		DeferCleanup(func(ctx context.Context) {
-			shared.Logf("Attempting to collect logs for cluster %q in namespace %q", clusterResources.Cluster.Name, namespace.Name)
-			e2eCtx.Environment.BootstrapClusterProxy.CollectWorkloadClusterLogs(ctx, namespace.Name, clusterResources.Cluster.Name, filepath.Join(e2eCtx.Settings.ArtifactFolder, "clusters", e2eCtx.Environment.BootstrapClusterProxy.GetName(), namespace.Name))
+			shared.Logf("Attempting to collect logs for cluster %q in namespace %q", configCluster.ClusterName, namespace.Name)
+			e2eCtx.Environment.BootstrapClusterProxy.CollectWorkloadClusterLogs(ctx, namespace.Name, configCluster.ClusterName, filepath.Join(e2eCtx.Settings.ArtifactFolder, "clusters", e2eCtx.Environment.BootstrapClusterProxy.GetName(), namespace.Name))
 			// Dumps all the resources in the spec namespace, then cleanups the cluster object and the spec namespace itself.
 			shared.DumpSpecResourcesAndCleanup(ctx, specName, namespace, e2eCtx)
 
@@ -93,6 +89,14 @@ var _ = Describe("e2e tests [PR-Blocking]", func() {
 				cleanup(ctx)
 			}
 		})
+
+		clusterctl.ApplyClusterTemplateAndWait(ctx, clusterctl.ApplyClusterTemplateAndWaitInput{
+			ClusterProxy:                 e2eCtx.Environment.BootstrapClusterProxy,
+			ConfigCluster:                configCluster,
+			WaitForClusterIntervals:      e2eCtx.E2EConfig.GetIntervals(specName, "wait-cluster"),
+			WaitForControlPlaneIntervals: e2eCtx.E2EConfig.GetIntervals(specName, "wait-control-plane"),
+			WaitForMachineDeployments:    e2eCtx.E2EConfig.GetIntervals(specName, "wait-worker-nodes"),
+		}, result)
 	}
 
 	BeforeEach(func(ctx context.Context) {
