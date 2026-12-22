@@ -31,6 +31,7 @@ require (
 	sigs.k8s.io/cluster-api v1.15.0
 	sigs.k8s.io/cluster-api/api v1.15.0
 	sigs.k8s.io/cluster-api/test v1.15.0
+	sigs.k8s.io/cluster-api/utils v1.15.0
 	sigs.k8s.io/controller-runtime v0.25.3
 	sigs.k8s.io/randfill v1.0.0
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2
