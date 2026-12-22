@@ -99,6 +99,7 @@ var (
 	caCertsPath                         string
 	showVersion                         bool
 	scopeCacheMaxSize                   int
+	openStackRequestTimeout             time.Duration
 	skipCRDMigrationPhases              []string
 	logOptions                          = logs.NewOptions()
 )
@@ -178,6 +179,9 @@ func InitFlags(fs *pflag.FlagSet) {
 	fs.StringVar(&caCertsPath, "ca-certs", "", "The path to a PEM-encoded CA Certificate file to supply as default for each request.")
 
 	fs.IntVar(&scopeCacheMaxSize, "scope-cache-max-size", 10, "The maximum credentials count the operator should keep in cache. Setting this value to 0 means no cache.")
+
+	fs.DurationVar(&openStackRequestTimeout, "openstack-request-timeout", scope.DefaultOpenStackRequestTimeout,
+		"The maximum duration of a single OpenStack API request, including reading the response (e.g. 2m). Setting this value to 0 means no timeout.")
 
 	fs.StringArrayVar(&skipCRDMigrationPhases, "skip-crd-migration-phases", []string{},
 		"List of CRD migration phases to skip. Valid values are: StorageVersionMigration, CleanupManagedFields.")
@@ -322,7 +326,7 @@ func setupChecks(mgr ctrl.Manager) {
 }
 
 func setupReconcilers(ctx context.Context, mgr ctrl.Manager, caCerts []byte) {
-	scopeFactory := scope.NewFactory(scopeCacheMaxSize)
+	scopeFactory := scope.NewFactory(scopeCacheMaxSize, openStackRequestTimeout)
 
 	crdMigratorConfig := map[client.Object]crdmigrator.ByObjectConfig{
 		&infrav1beta1.OpenStackCluster{}: {

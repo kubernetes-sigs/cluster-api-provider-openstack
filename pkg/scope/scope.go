@@ -18,6 +18,7 @@ package scope
 
 import (
 	"context"
+	"time"
 
 	"github.com/go-logr/logr"
 	"github.com/gophercloud/gophercloud/v2/openstack/identity/v3/tokens"
@@ -29,13 +30,15 @@ import (
 )
 
 // NewFactory creates the default scope factory. It generates service clients which make OpenStack API calls against a running cloud.
-func NewFactory(maxCacheSize int) Factory {
+// requestTimeout limits each OpenStack API request; zero means no limit.
+func NewFactory(maxCacheSize int, requestTimeout time.Duration) Factory {
 	var c *cache.LRUExpireCache
 	if maxCacheSize > 0 {
 		c = cache.NewLRUExpireCache(maxCacheSize)
 	}
 	return &providerScopeFactory{
-		clientCache: c,
+		clientCache:    c,
+		requestTimeout: requestTimeout,
 	}
 }
 
