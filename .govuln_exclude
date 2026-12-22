@@ -55,3 +55,20 @@ GO-2026-6603
 # configured; impact is limited to logging the endpoint URL.
 # https://pkg.go.dev/vuln/GO-2026-6505 (alias CVE-2026-81870, GHSA-8wmf-6v46-5gfg)
 GO-2026-6505
+
+# golang.org/x/net/http2 and golang.org/x/net/idna DoS vulnerabilities. Both
+# fixed in x/net v0.64.0, which requires go 1.26.0 (this branch is on go
+# 1.24.0). The net/http (standard library) variants are already fixed by the
+# go 1.26.12 toolchain used to build the image.
+# Server-side trailer handling; CAPO does not run an x/net/http2 server.
+# https://pkg.go.dev/vuln/GO-2026-7052 (alias CVE-2026-97047, see .trivyignore)
+GO-2026-7052
+# IDNA conversion of overlong hostnames. Hostnames come from the configured
+# OpenStack/Kubernetes API endpoints, not from untrusted input.
+# https://pkg.go.dev/vuln/GO-2026-7051 (alias CVE-2026-97044, see .trivyignore)
+GO-2026-7051
+
+# OpenTelemetry-Go AttributeValueLengthLimit bypass. Fixed in otel v1.47.0,
+# which requires go 1.26.0. CAPO does not configure tracing by default.
+# https://pkg.go.dev/vuln/GO-2026-6974 (alias CVE-2026-128085, see .trivyignore)
+GO-2026-6974
