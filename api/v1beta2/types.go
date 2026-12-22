@@ -19,6 +19,8 @@ package v1beta2
 import (
 	"strings"
 
+	corev1 "k8s.io/api/core/v1"
+
 	"k8s.io/utils/ptr"
 
 	"sigs.k8s.io/cluster-api-provider-openstack/pkg/utils/optional"
@@ -1032,6 +1034,12 @@ type Bastion struct {
 	// +optional
 	//+kubebuilder:validation:Format:=ipv4
 	FloatingIP optional.String `json:"floatingIP,omitempty"`
+
+	// userDataSecretRef is a reference to a secret in the OpenStackCluster's namespace
+	// that contains cloud-init user data for the bastion. The secret must store the
+	// user data under the "userData" key.
+	// +optional
+	UserDataSecretRef *corev1.LocalObjectReference `json:"userDataSecretRef,omitempty"`
 }
 
 func (b *Bastion) IsEnabled() bool {
