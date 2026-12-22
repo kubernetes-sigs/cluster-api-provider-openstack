@@ -260,7 +260,7 @@ func NewProviderClient(cloud clientconfig.Cloud, regionName string, caCert []byt
 		MinVersion: tls.VersionTLS12,
 	}
 	if cloud.Verify != nil {
-		config.InsecureSkipVerify = !*cloud.Verify
+		config.InsecureSkipVerify = !*cloud.Verify //nolint:gosec // G402: the user can explicitly disable verification in clouds.yaml
 	}
 	if caCert != nil {
 		config.RootCAs = x509.NewCertPool()
