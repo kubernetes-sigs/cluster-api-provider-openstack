@@ -30950,6 +30950,13 @@ func schema_cluster_api_api_core_v1beta1_MachineStatus(ref common.ReferenceCallb
 							Ref:         ref(v1.NodeSystemInfo{}.OpenAPIModelName()),
 						},
 					},
+					"version": {
+						SchemaProps: spec.SchemaProps{
+							Description: "version is the Kubernetes version of the Machine. It is identical to the Node's status.nodeInfo.kubeletVersion field.",
+							Type:        []string{"string"},
+							Format:      "",
+						},
+					},
 					"lastUpdated": {
 						SchemaProps: spec.SchemaProps{
 							Description: "lastUpdated identifies when the phase of the Machine last transitioned.",
@@ -38211,6 +38218,13 @@ func schema_cluster_api_api_core_v1beta2_MachineStatus(ref common.ReferenceCallb
 						SchemaProps: spec.SchemaProps{
 							Description: "nodeInfo is a set of ids/uuids to uniquely identify the node. More info: https://kubernetes.io/docs/concepts/nodes/node/#info",
 							Ref:         ref(v1.NodeSystemInfo{}.OpenAPIModelName()),
+						},
+					},
+					"version": {
+						SchemaProps: spec.SchemaProps{
+							Description: "version is the Kubernetes version of the Machine. It is identical to the Node's status.nodeInfo.kubeletVersion field.",
+							Type:        []string{"string"},
+							Format:      "",
 						},
 					},
 					"lastUpdated": {
