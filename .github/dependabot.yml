@@ -88,6 +88,15 @@ updates:
     prefix: ":seedling:"
     include: scope
   ignore:
+  # Ignore CAPI major and minor bumps
+  - dependency-name: "sigs.k8s.io/cluster-api*"
+    update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  # ginkgo v2.36.0 and gomega v1.45.1 require go 1.26.7, which would force this
+  # module's go directive up from 1.26.0.
+  - dependency-name: "github.com/onsi/ginkgo/v2"
+    versions: [">= 2.36.0"]
+  - dependency-name: "github.com/onsi/gomega"
+    versions: [">= 1.45.1"]
   # Ignore controller-runtime major and minor bumps as its upgraded manually.
   - dependency-name: "sigs.k8s.io/controller-runtime"
     update-types: ["version-update:semver-major", "version-update:semver-minor"]
