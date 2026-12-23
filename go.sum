@@ -431,6 +431,8 @@ sigs.k8s.io/cluster-api/api v1.15.0 h1:azSkn8vLqGIRFcn7WrwTpRMBieBLC7+yYEyZvvf3f
 sigs.k8s.io/cluster-api/api v1.15.0/go.mod h1:DQtUvFKX477LyLxU/h1MP/th38kz4xtiWU7k2aTGRiA=
 sigs.k8s.io/cluster-api/test v1.15.0 h1:usYh7VxYdk0KU943yY0Yu3MqtdKBaYboNAdSsRTJwHo=
 sigs.k8s.io/cluster-api/test v1.15.0/go.mod h1:vskNIFKxrVFWT7TzWP8oT+mclg6aA4pjClATGs3jM/c=
+sigs.k8s.io/cluster-api/utils v1.15.0 h1:fWhTkhZDsAdTnZh825DxMH/UVPcLou0VudDRfKH9hcw=
+sigs.k8s.io/cluster-api/utils v1.15.0/go.mod h1:3duBUkUfdyiuDh6vjNb+q3JP7O9BIl9C4qvwXjX/6l0=
 sigs.k8s.io/controller-runtime v0.25.3 h1:b4OcZSY/aKHY8JG+rBlQmQ1xLs574+ZBEjv1dtfLd80=
 sigs.k8s.io/controller-runtime v0.25.3/go.mod h1:4QqLdT6z/L6Olj8JJCtvztid4/fnIiYsfaTFScegctc=
 sigs.k8s.io/json v0.0.0-20250730193827-2d320260d730 h1:IpInykpT6ceI+QxKBbEflcR5EXP7sU1kvOlxwZh5txg=
