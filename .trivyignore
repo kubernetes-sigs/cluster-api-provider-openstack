@@ -121,9 +121,29 @@ CVE-2026-97045
 # OpenTelemetry-Go: AttributeValueLengthLimit can be bypassed with attribute
 # values composed of U+FFFD runes (sdk, sdk/log, trace; GHSA-q7gw-24fr-5p69).
 # Fixed in otel v1.47.0, which requires go 1.26.0 (this branch is on go
-# 1.24.0). Not reported by govulncheck (no Go vulnerability database entry).
+# 1.24.0). Also reported by govulncheck as GO-2026-6974, see .govuln_exclude.
 # Only reachable when OTLP tracing is explicitly configured and an attribute
 # value length limit is set; impact is limited to extra memory use (CVSS 5.3,
 # availability only).
 # https://avd.aquasec.com/nvd/cve-2026-128085
 CVE-2026-128085
+
+# golang.org/x/net DoS vulnerabilities: fixed in x/net v0.64.0, which requires
+# go 1.26.0 (this branch is on go 1.24.0). The standard library variants are
+# already fixed by the go 1.26.12 toolchain. See .govuln_exclude.
+# IDNA processing of overlong hostnames (GO-2026-7051).
+# https://avd.aquasec.com/nvd/cve-2026-97044
+CVE-2026-97044
+# Excessive CPU usage when handling many trailers (GO-2026-7052). Server-side
+# only; CAPO does not run an x/net/http2 server.
+# https://avd.aquasec.com/nvd/cve-2026-97047
+CVE-2026-97047
+
+# grpc-gateway X-HTTP-Method-Override access control bypass
+# (GHSA-6gx8-r37x-4vw8): fixed in grpc-gateway v2.29.0, which requires go
+# 1.25.0 (this branch is on go 1.24.0). Rated CRITICAL, but the vulnerable
+# code is in runtime.ServeMux, which CAPO never instantiates and which is not
+# even linked into the manager binary (verified with `go tool nm`). The module
+# is only pulled in for OTLP protobuf types used by the trace exporter.
+# https://github.com/advisories/GHSA-6gx8-r37x-4vw8
+CVE-2026-37236
