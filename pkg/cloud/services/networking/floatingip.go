@@ -18,6 +18,7 @@ package networking
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/attributestags"
@@ -99,7 +100,7 @@ func (s *Service) CreateFloatingIPForPool(pool *infrav1alpha1.OpenStackFloatingI
 	var fpCreateOpts floatingips.CreateOpts
 
 	fpCreateOpts.FloatingNetworkID = pool.Status.FloatingIPNetwork.ID
-	fpCreateOpts.Description = fmt.Sprintf("Created by cluster-api-provider-openstack OpenStackFloatingIPPool %s", pool.Name)
+	fpCreateOpts.Description = poolFloatingIPDescription(pool)
 
 	fp, err := s.client.CreateFloatingIP(fpCreateOpts)
 	if err != nil {
@@ -109,6 +110,10 @@ func (s *Service) CreateFloatingIPForPool(pool *infrav1alpha1.OpenStackFloatingI
 
 	record.Eventf(pool, "SuccessfulCreateFloatingIP", "%s created floating IP %s with id %s", pool.Name, fp.FloatingIP, fp.ID)
 	return fp, nil
+}
+
+func poolFloatingIPDescription(pool *infrav1alpha1.OpenStackFloatingIPPool) string {
+	return fmt.Sprintf("Created by cluster-api-provider-openstack OpenStackFloatingIPPool %s", pool.Name)
 }
 
 func (s *Service) TagFloatingIP(ip string, tag string) error {
@@ -170,7 +175,37 @@ func (s *Service) DeleteFloatingIP(eventObject runtime.Object, ip string) error 
 		return nil
 	}
 
-	err = s.client.DeleteFloatingIP(fip.ID)
+	return s.deleteFloatingIP(eventObject, fip.ID, ip)
+}
+
+// DeleteFloatingIPForPool deletes the floating IP with the given address if the
+// pool created it, which is known from the pool's tag or from the description
+// set by CreateFloatingIPForPool. Any other floating IP with that address, such
+// as a pre-allocated one, is left in OpenStack.
+func (s *Service) DeleteFloatingIPForPool(pool *infrav1alpha1.OpenStackFloatingIPPool, ip string) error {
+	fpList, err := s.client.ListFloatingIP(floatingips.ListOpts{FloatingIP: ip})
+	if err != nil {
+		return err
+	}
+	if len(fpList) == 0 {
+		// nothing to do
+		return nil
+	}
+
+	tag := pool.GetFloatingIPTag()
+	description := poolFloatingIPDescription(pool)
+	for i := range fpList {
+		if slices.Contains(fpList[i].Tags, tag) || fpList[i].Description == description {
+			return s.deleteFloatingIP(pool, fpList[i].ID, ip)
+		}
+	}
+
+	record.Eventf(pool, "SkippedDeleteFloatingIP", "Kept floating IP %s because it was not created by this pool", ip)
+	return nil
+}
+
+func (s *Service) deleteFloatingIP(eventObject runtime.Object, id string, ip string) error {
+	err := s.client.DeleteFloatingIP(id)
 	if err != nil {
 		record.Warnf(eventObject, "FailedDeleteFloatingIP", "Failed to delete floating IP %s: %v", ip, err)
 		return err
