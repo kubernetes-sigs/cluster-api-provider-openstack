@@ -47,6 +47,19 @@ func (src *OpenStackCluster) ConvertTo(dstRaw ctrlconversion.Hub) error {
 	for i := range dst.Status.Conditions {
 		dst.Status.Conditions[i].ObservedGeneration = src.Generation
 	}
+
+	// Restore hub-only fields stashed on the spoke by ConvertFrom.
+	// UnmarshalData also deletes the annotation, so it can't leak into the
+	// stash below.
+	restored := &infrav1.OpenStackCluster{}
+	ok, err := utilconversion.UnmarshalData(src, restored)
+	if err != nil {
+		return err
+	}
+	if ok {
+		restoreHubOpenStackClusterSpec(&restored.Spec, &dst.Spec)
+	}
+
 	return marshalSpokeData(src, dst)
 }
 
@@ -65,11 +78,24 @@ func (dst *OpenStackCluster) ConvertFrom(srcRaw ctrlconversion.Hub) error {
 	// and never anything the hub is authoritative for, such as status.
 	restored := &OpenStackCluster{}
 	ok, err := utilconversion.UnmarshalData(src, restored)
-	if err != nil || !ok {
+	if err != nil {
 		return err
 	}
-	restoreOpenStackClusterSpec(&restored.Spec, &dst.Spec)
-	return nil
+	if ok {
+		restoreOpenStackClusterSpec(&restored.Spec, &dst.Spec)
+	}
+
+	// Stash the hub object on the spoke so hub-only fields
+	// (e.g. managedSecurityGroups.allowAllOutboundTraffic) survive the round trip.
+	return utilconversion.MarshalData(src, dst)
+}
+
+// restoreHubOpenStackClusterSpec restores the hub-only fields of an
+// OpenStackClusterSpec which have no equivalent in v1beta1.
+func restoreHubOpenStackClusterSpec(previous, dst *infrav1.OpenStackClusterSpec) {
+	if previous.ManagedSecurityGroups != nil && dst.ManagedSecurityGroups != nil {
+		dst.ManagedSecurityGroups.AllowAllOutboundTraffic = previous.ManagedSecurityGroups.AllowAllOutboundTraffic
+	}
 }
 
 // ConvertTo converts this OpenStackMachine to the Hub version (v1beta2).
@@ -111,7 +137,7 @@ func (src *OpenStackClusterTemplate) ConvertTo(dstRaw ctrlconversion.Hub) error 
 		return err
 	}
 
-	// Restore hub-only fields (spec.template.metadata) stashed on the
+	// Restore hub-only fields (e.g. spec.template.metadata) stashed on the
 	// spoke by ConvertFrom. UnmarshalData also deletes the annotation,
 	// so it can't leak into the stash below.
 	restored := &infrav1.OpenStackClusterTemplate{}
@@ -121,6 +147,7 @@ func (src *OpenStackClusterTemplate) ConvertTo(dstRaw ctrlconversion.Hub) error 
 	}
 	if ok {
 		dst.Spec.Template.ObjectMeta = restored.Spec.Template.ObjectMeta
+		restoreHubOpenStackClusterSpec(&restored.Spec.Template.Spec, &dst.Spec.Template.Spec)
 	}
 
 	// Stash the v1beta1 object on the hub to preserve spoke-only fields
