@@ -32,6 +32,7 @@ import (
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
+	bootstrapv1 "sigs.k8s.io/cluster-api/api/bootstrap/kubeadm/v1beta2"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	"sigs.k8s.io/cluster-api/test/framework"
 	"sigs.k8s.io/cluster-api/test/framework/clusterctl"
@@ -181,6 +182,26 @@ func getIDFromProviderID(providerID string) string {
 	return strings.TrimPrefix(providerID, "openstack:///")
 }
 
+// flatcarSSHUser is the default user on Flatcar.
+const flatcarSSHUser = "core"
+
+// getSSHUser returns the user to use when connecting to the machine over SSH.
+// Machines bootstrapped with ignition are running Flatcar, which has a different
+// default user than the one configured with SSH_USER_MACHINE.
+func (o OpenStackLogCollector) getSSHUser(ctx context.Context, c client.Client, m *clusterv1.Machine) string {
+	configRef := m.Spec.Bootstrap.ConfigRef
+	if configRef.IsDefined() && configRef.Kind == "KubeadmConfig" {
+		kubeadmConfig := &bootstrapv1.KubeadmConfig{}
+		key := types.NamespacedName{Namespace: m.Namespace, Name: configRef.Name}
+		if err := c.Get(ctx, key, kubeadmConfig); err != nil {
+			Logf("Could not get KubeadmConfig for machine %q, using the default SSH user: %s", m.Name, err)
+		} else if kubeadmConfig.Spec.Format == bootstrapv1.Ignition {
+			return flatcarSSHUser
+		}
+	}
+	return o.E2EContext.E2EConfig.MustGetVariable(SSHUserMachine)
+}
+
 type OpenStackLogCollector struct {
 	E2EContext *E2EContext
 }
@@ -234,7 +255,7 @@ func (o OpenStackLogCollector) CollectMachineLog(ctx context.Context, management
 	if openStackCluster.Status.Bastion == nil {
 		Logf("Skipping log collection for machine %q since no bastion is available", m.Name)
 	} else {
-		srvUser := o.E2EContext.E2EConfig.MustGetVariable(SSHUserMachine)
+		srvUser := o.getSSHUser(ctx, managementClusterClient, m)
 		executeCommands(
 			ctx,
 			o.E2EContext.Settings.ArtifactFolder,

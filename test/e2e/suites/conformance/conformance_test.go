@@ -52,9 +52,10 @@ var _ = Describe("conformance tests", func() {
 
 	It(specName, func(ctx context.Context) {
 		name := fmt.Sprintf("cluster-%s", namespace.Name)
-		kubernetesVersion := e2eCtx.E2EConfig.MustGetVariable(shared.KubernetesVersion)
-
-		flavor := shared.FlavorDefault
+		// Conformance uses the pre-built ubuntu image, since the CI artifacts are injected into it.
+		// The Kubernetes version must match what is baked into the image.
+		kubernetesVersion := e2eCtx.E2EConfig.MustGetVariable(shared.KubernetesVersionPrebuilt)
+		flavor := shared.FlavorUbuntu
 		// * with UseCIArtifacts we use the latest Kubernetes ci release
 		if e2eCtx.Settings.UseCIArtifacts {
 			var err error

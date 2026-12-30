@@ -1,0 +1,13 @@
+# The ubuntu flavor uses the pre-built ubuntu image with Kubernetes
+# KUBERNETES_VERSION_PREBUILT. It is used for the tests that need
+# the image, such as conformance and the self-hosted upgrade test.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+- ../../../../../kustomize/default
+
+components:
+- ../components/cluster-resource-sets
+- ../components/common
+- ../components/self-hosted

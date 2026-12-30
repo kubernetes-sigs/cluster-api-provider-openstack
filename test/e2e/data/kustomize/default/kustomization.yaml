@@ -1,10 +1,31 @@
+# The default flavor uses a plain Flatcar image and the Kubernetes sysext,
+# which is downloaded at boot. This means that no image with Kubernetes
+# pre-installed has to be built when bumping KUBERNETES_VERSION.
+# See the ubuntu flavor for a flavor with a pre-built image.
+# The self-hosted component is not used here since it is only needed for
+# the self-hosted test, which uses the ubuntu based k8s-upgrade flavor.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
 resources:
-- ../../../../../kustomize/default
+- ../../../../../kustomize/flatcar-sysext
 
 components:
 - ../components/cluster-resource-sets
 - ../components/common
-- ../components/self-hosted
+
+patches:
+- target:
+    group: openstack.k-orc.cloud
+    version: v1alpha1
+    kind: Image
+    name: node-image
+  patch: |-
+    - op: replace
+      path: /spec/resource/name
+      value: ${FLATCAR_IMAGE_NAME}
+    - op: replace
+      path: /spec/resource/content/download/url
+      value: ${FLATCAR_IMAGE_URL}
+# The flatcar-sysext template removes apiServer, but the e2e tests want the load balancer.
+- path: patch-managed-lb.yaml
