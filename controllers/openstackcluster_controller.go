@@ -660,7 +660,7 @@ func bastionToOpenStackServerSpec(openStackCluster *infrav1.OpenStackCluster) (*
 	if bastion.AvailabilityZone != nil {
 		az = *bastion.AvailabilityZone
 	}
-	openStackServerSpec, err := openStackMachineSpecToOpenStackServerSpecWithSubnetSelection(bastion.Spec, openStackCluster.Spec.IdentityRef, compute.InstanceTags(bastion.Spec, openStackCluster), az, nil, getBastionSecurityGroupID(openStackCluster), openStackCluster, false)
+	openStackServerSpec, err := openStackMachineSpecToOpenStackServerSpecWithSubnetSelection(bastion.Spec, openStackCluster.Spec.IdentityRef, compute.InstanceTags(bastion.Spec, openStackCluster), az, bastion.UserDataSecretRef, getBastionSecurityGroupID(openStackCluster), openStackCluster, false)
 	if err != nil {
 		return nil, err
 	}
