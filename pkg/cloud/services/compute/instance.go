@@ -438,22 +438,47 @@ func (s *Service) GetFlavorID(flavorParam infrav1.FlavorParam) (string, error) {
 		return *flavorParam.ID, nil
 	}
 
+	flavor, err := s.getFlavorByName(flavorParam)
+	if err != nil {
+		return "", err
+	}
+	return flavor.ID, nil
+}
+
+// ResolveFlavor returns the flavor referenced by flavorParam. A flavor given by
+// ID is fetched directly, so an invalid ID is reported here instead of at server
+// creation. A flavor given by name is taken from the flavor list, which already
+// contains the full flavor details, so no second API call is needed.
+func (s *Service) ResolveFlavor(flavorParam infrav1.FlavorParam) (*flavors.Flavor, error) {
+	if flavorParam.ID != nil {
+		return s.getComputeClient().GetFlavor(*flavorParam.ID)
+	}
+	return s.getFlavorByName(flavorParam)
+}
+
+// isFlavorNotFound reports whether an error from ResolveFlavor means that the
+// flavor does not exist, as opposed to an error talking to the API.
+func isFlavorNotFound(err error) bool {
+	return capoerrors.IsNotFound(err) || errors.Is(err, capoerrors.ErrNoMatches)
+}
+
+func (s *Service) getFlavorByName(flavorParam infrav1.FlavorParam) (*flavors.Flavor, error) {
 	if flavorParam.Filter == nil || flavorParam.Filter.Name == nil {
-		return "", fmt.Errorf("no flavors were found: no name set")
+		return nil, fmt.Errorf("no flavors were found: no name set")
 	}
 
 	allFlavors, err := s.getComputeClient().ListFlavors()
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 
-	for _, flavor := range allFlavors {
-		if flavor.Name == *flavorParam.Filter.Name {
-			return flavor.ID, nil
+	for i := range allFlavors {
+		if allFlavors[i].Name == *flavorParam.Filter.Name {
+			return &allFlavors[i], nil
 		}
 	}
 
-	return "", fmt.Errorf("no flavors were found: name=%v", *flavorParam.Filter.Name)
+	return nil, fmt.Errorf("no flavors were found: name=%v: %w", *flavorParam.Filter.Name, capoerrors.ErrNoMatches)
 }
 
 func (s *Service) GetFlavor(flavorID string) (*flavors.Flavor, error) {

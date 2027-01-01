@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/gophercloud/gophercloud/v2/openstack/compute/v2/flavors"
 	"k8s.io/utils/ptr"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -30,6 +31,7 @@ import (
 	infrav1 "sigs.k8s.io/cluster-api-provider-openstack/api/v1beta2"
 	"sigs.k8s.io/cluster-api-provider-openstack/pkg/cloud/services/networking"
 	"sigs.k8s.io/cluster-api-provider-openstack/pkg/scope"
+	capoerrors "sigs.k8s.io/cluster-api-provider-openstack/pkg/utils/errors"
 	"sigs.k8s.io/cluster-api-provider-openstack/pkg/utils/optional"
 )
 
@@ -131,12 +133,23 @@ func ResolveServerSpec(ctx context.Context, scope *scope.WithLogger, k8sClient c
 				}
 			}
 
-			flavorID, err := computeService.GetFlavorID(flavorParam)
+			// Always look up the flavor, so a missing flavor is reported here, before
+			// any ports or volumes are created. This runs only until the flavor ID
+			// is resolved and stored in the status.
+			flavor, err := computeService.ResolveFlavor(flavorParam)
 			if err != nil {
+				// A missing flavor will not appear by itself, so stop here.
+				// Other errors, such as an unavailable API, are retried.
+				if isFlavorNotFound(err) {
+					return false, false, capoerrors.Terminal(infrav1.InvalidMachineSpecReason, err.Error())
+				}
 				return false, false, err
 			}
+			if err := validateLocalBlockDevices(flavor, spec.AdditionalBlockDevices); err != nil {
+				return false, false, capoerrors.Terminal(infrav1.InvalidMachineSpecReason, err.Error())
+			}
 
-			resolved.FlavorID = flavorID
+			resolved.FlavorID = flavor.ID
 			return true, true, nil
 		},
 	}
@@ -205,4 +218,22 @@ func InstanceTags(spec *infrav1.OpenStackMachineSpec, openStackCluster *infrav1.
 		}
 	}
 	return slices.Clip(unique)
+}
+
+// validateLocalBlockDevices checks that the total size of local block devices does not exceed
+// the flavor's ephemeral disk capacity. Nova rejects local block devices larger than the flavor's
+// ephemeral size, so we validate this before creating any resources.
+func validateLocalBlockDevices(flavor *flavors.Flavor, blockDevices []infrav1.AdditionalBlockDevice) error {
+	var total int
+	for _, bd := range blockDevices {
+		if bd.Storage.Type == infrav1.LocalBlockDevice {
+			total += int(bd.SizeGiB)
+		}
+	}
+
+	if total > flavor.Ephemeral {
+		return fmt.Errorf("local block devices require %d GiB of ephemeral storage, but flavor %q provides %d GiB; reduce local block device sizes or choose a flavor with larger ephemeral storage", total, flavor.Name, flavor.Ephemeral)
+	}
+
+	return nil
 }
