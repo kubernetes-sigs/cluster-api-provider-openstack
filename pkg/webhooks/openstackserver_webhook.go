@@ -65,6 +65,10 @@ func (*openStackServerWebhook) ValidateCreate(_ context.Context, newObj *infrav1
 		}
 	}
 
+	if newObj.Spec.FloatingIPPoolRef != nil && ptr.Deref(newObj.Spec.FloatingIPPoolRef.APIGroup, "") == "" {
+		allErrs = append(allErrs, field.Required(field.NewPath("spec", "floatingIPPoolRef", "apiGroup"), "must be set to the API group of the IP pool"))
+	}
+
 	return aggregateObjErrors(newObj.GroupVersionKind().GroupKind(), newObj.Name, allErrs)
 }
 

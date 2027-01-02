@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	. "github.com/onsi/gomega"
+	corev1 "k8s.io/api/core/v1"
 	"k8s.io/utils/ptr"
 
 	infrav1 "sigs.k8s.io/cluster-api-provider-openstack/api/v1beta2"
@@ -98,6 +99,51 @@ func TestOpenStackMachine_ValidateCreate(t *testing.T) {
 						Filter: &infrav1.ImageFilter{
 							Name: ptr.To("ubuntu"),
 						},
+					},
+				},
+			},
+			wantErr: false,
+		},
+		{
+			name: "FloatingIPPoolRef without apiGroup",
+			machine: &infrav1.OpenStackMachine{
+				Spec: infrav1.OpenStackMachineSpec{
+					Flavor: infrav1.FlavorParam{
+						Filter: &infrav1.FlavorFilter{
+							Name: ptr.To("m1.small"),
+						},
+					},
+					Image: infrav1.ImageParam{
+						Filter: &infrav1.ImageFilter{
+							Name: ptr.To("ubuntu"),
+						},
+					},
+					FloatingIPPoolRef: &corev1.TypedLocalObjectReference{
+						Kind: "OpenStackFloatingIPPool",
+						Name: "pool",
+					},
+				},
+			},
+			wantErr: true,
+		},
+		{
+			name: "FloatingIPPoolRef with apiGroup",
+			machine: &infrav1.OpenStackMachine{
+				Spec: infrav1.OpenStackMachineSpec{
+					Flavor: infrav1.FlavorParam{
+						Filter: &infrav1.FlavorFilter{
+							Name: ptr.To("m1.small"),
+						},
+					},
+					Image: infrav1.ImageParam{
+						Filter: &infrav1.ImageFilter{
+							Name: ptr.To("ubuntu"),
+						},
+					},
+					FloatingIPPoolRef: &corev1.TypedLocalObjectReference{
+						APIGroup: ptr.To("infrastructure.cluster.x-k8s.io"),
+						Kind:     "OpenStackFloatingIPPool",
+						Name:     "pool",
 					},
 				},
 			},

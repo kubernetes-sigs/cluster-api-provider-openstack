@@ -18,6 +18,7 @@ package controllers
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"reflect"
 	"testing"
@@ -34,10 +35,14 @@ import (
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"go.uber.org/mock/gomock"
+	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/tools/events"
 	"k8s.io/utils/ptr"
 	clusterv1 "sigs.k8s.io/cluster-api/api/core/v1beta2"
+	ipamv1 "sigs.k8s.io/cluster-api/api/ipam/v1beta2"
 	"sigs.k8s.io/cluster-api/test/framework"
 	conditions "sigs.k8s.io/cluster-api/util/conditions"
 	"sigs.k8s.io/cluster-api/util/patch"
@@ -51,6 +56,7 @@ import (
 	"sigs.k8s.io/cluster-api-provider-openstack/pkg/clients/mock"
 	"sigs.k8s.io/cluster-api-provider-openstack/pkg/cloud/services/compute"
 	"sigs.k8s.io/cluster-api-provider-openstack/pkg/scope"
+	capoerrors "sigs.k8s.io/cluster-api-provider-openstack/pkg/utils/errors"
 )
 
 const (
@@ -1471,6 +1477,90 @@ func TestOpenStackServerReconcileInstanceStateError(t *testing.T) {
 			g.Expect(condition.Status).To(Equal(metav1.ConditionFalse))
 			g.Expect(condition.Reason).To(Equal(infrav1.InstanceStateErrorReason))
 			g.Expect(condition.Message).To(Equal(tt.wantMessage))
+		})
+	}
+}
+
+func TestOpenStackServerReconciler_reconcileFloatingAddressFromPool(t *testing.T) {
+	tests := []struct {
+		name         string
+		poolAPIGroup *string
+		wantErr      bool
+	}{
+		{
+			name:         "pool reference without apiGroup is rejected",
+			poolAPIGroup: nil,
+			wantErr:      true,
+		},
+		{
+			name:         "pool reference with empty apiGroup is rejected",
+			poolAPIGroup: ptr.To(""),
+			wantErr:      true,
+		},
+		{
+			name:         "pool reference with apiGroup creates a claim",
+			poolAPIGroup: ptr.To(infrav1alpha1.SchemeGroupVersion.Group),
+			wantErr:      false,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g := NewGomegaWithT(t)
+			ctx := context.TODO()
+
+			scheme := runtime.NewScheme()
+			g.Expect(infrav1alpha1.AddToScheme(scheme)).To(Succeed())
+			g.Expect(ipamv1.AddToScheme(scheme)).To(Succeed())
+
+			openStackServer := &infrav1alpha1.OpenStackServer{
+				TypeMeta: metav1.TypeMeta{
+					APIVersion: infrav1alpha1.SchemeGroupVersion.String(),
+					Kind:       "OpenStackServer",
+				},
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      openStackServerName,
+					Namespace: "test-namespace",
+				},
+				Spec: infrav1alpha1.OpenStackServerSpec{
+					FloatingIPPoolRef: &corev1.TypedLocalObjectReference{
+						APIGroup: tt.poolAPIGroup,
+						Kind:     "OpenStackFloatingIPPool",
+						Name:     "test-pool",
+					},
+				},
+			}
+
+			fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(openStackServer).Build()
+			reconciler := &OpenStackServerReconciler{
+				Client:   fakeClient,
+				Recorder: events.NewFakeRecorder(10),
+			}
+
+			mockCtrl := gomock.NewController(t)
+			scopeWithLogger := scope.NewWithLogger(scope.NewMockScopeFactory(mockCtrl, ""), testr.New(t))
+
+			_, _, err := reconciler.reconcileFloatingAddressFromPool(ctx, scopeWithLogger, openStackServer)
+
+			claims := &ipamv1.IPAddressClaimList{}
+			g.Expect(fakeClient.List(ctx, claims, client.InNamespace(openStackServer.Namespace))).To(Succeed())
+
+			if tt.wantErr {
+				terminalError := &capoerrors.TerminalError{}
+				g.Expect(errors.As(err, &terminalError)).To(BeTrue(), "expected a terminal error, got %v", err)
+				g.Expect(terminalError.Reason).To(Equal(infrav1.InvalidMachineSpecReason))
+				g.Expect(claims.Items).To(BeEmpty())
+
+				condition := meta.FindStatusCondition(openStackServer.Status.Conditions, infrav1.FloatingAddressFromPoolReadyCondition)
+				g.Expect(condition).ToNot(BeNil())
+				g.Expect(condition.Status).To(Equal(metav1.ConditionFalse))
+				g.Expect(condition.Reason).To(Equal(infrav1.FloatingAddressFromPoolErrorReason))
+				return
+			}
+
+			g.Expect(err).ToNot(HaveOccurred())
+			g.Expect(claims.Items).To(HaveLen(1))
+			g.Expect(claims.Items[0].Spec.PoolRef.APIGroup).To(Equal(*tt.poolAPIGroup))
 		})
 	}
 }

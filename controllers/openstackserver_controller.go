@@ -694,6 +694,9 @@ func (r *OpenStackServerReconciler) getOrCreateIPAddressClaimForFloatingAddress(
 	var err error
 
 	poolRef := openStackServer.Spec.FloatingIPPoolRef
+	if ptr.Deref(poolRef.APIGroup, "") == "" {
+		return nil, capoerrors.Terminal(infrav1.InvalidMachineSpecReason, "floatingIPPoolRef.apiGroup must be set")
+	}
 	claimName := names.GetFloatingAddressClaimName(openStackServer.Name)
 	claim := &ipamv1.IPAddressClaim{}
 
