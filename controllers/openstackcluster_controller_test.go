@@ -23,6 +23,8 @@ import (
 	"testing"
 
 	"github.com/go-logr/logr"
+	"github.com/go-logr/logr/testr"
+	"github.com/gophercloud/gophercloud/v2"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/layer3/floatingips"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/layer3/routers"
 	"github.com/gophercloud/gophercloud/v2/openstack/networking/v2/extensions/security/groups"
@@ -44,6 +46,7 @@ import (
 
 	infrav1alpha1 "sigs.k8s.io/cluster-api-provider-openstack/api/v1alpha1"
 	infrav1 "sigs.k8s.io/cluster-api-provider-openstack/api/v1beta2"
+	"sigs.k8s.io/cluster-api-provider-openstack/pkg/clients/mock"
 	"sigs.k8s.io/cluster-api-provider-openstack/pkg/cloud/services/networking"
 	"sigs.k8s.io/cluster-api-provider-openstack/pkg/scope"
 )
@@ -1844,6 +1847,115 @@ func Test_hasOpenStackInfrastructure(t *testing.T) {
 			if actual := hasOpenStackInfrastructure(machine); actual != tc.expected {
 				t.Errorf("hasOpenStackInfrastructure() = %v, expected %v", actual, tc.expected)
 			}
+		})
+	}
+}
+
+func Test_resolveLoadBalancerNetwork(t *testing.T) {
+	const (
+		lbNetworkID    = "6c90b532-7ba0-418a-a276-5ae55060b5b0"
+		lbSubnetID     = "cad5a91a-36de-4388-823b-b0cc82cadfdc"
+		otherNetworkID = "0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e"
+		otherSubnetID  = "9a8b7c6d-5e4f-4a3b-9c2d-1e0f2a3b4c5d"
+	)
+	lbSubnet := subnets.Subnet{
+		ID:        lbSubnetID,
+		Name:      "lb-subnet",
+		CIDR:      "192.168.10.0/24",
+		NetworkID: lbNetworkID,
+		Tags:      []string{"lb"},
+	}
+	wantLBSubnet := []infrav1.Subnet{{
+		ID:   lbSubnetID,
+		Name: "lb-subnet",
+		CIDR: "192.168.10.0/24",
+		Tags: []string{"lb"},
+	}}
+
+	tests := []struct {
+		name        string
+		subnet      infrav1.SubnetParam
+		expect      func(m *mock.MockNetworkClientMockRecorder)
+		wantSubnets []infrav1.Subnet
+		wantErr     string
+	}{
+		{
+			name:   "subnet specified by filter matches",
+			subnet: infrav1.SubnetParam{Filter: &infrav1.SubnetFilter{Name: "lb-subnet"}},
+			expect: func(m *mock.MockNetworkClientMockRecorder) {
+				m.ListSubnet(subnets.ListOpts{Name: "lb-subnet", NetworkID: lbNetworkID}).Return([]subnets.Subnet{lbSubnet}, nil)
+			},
+			wantSubnets: wantLBSubnet,
+		},
+		{
+			name:   "subnet specified by ID matches",
+			subnet: infrav1.SubnetParam{ID: ptr.To(lbSubnetID)},
+			expect: func(m *mock.MockNetworkClientMockRecorder) {
+				m.GetSubnet(lbSubnetID).Return(&lbSubnet, nil)
+			},
+			wantSubnets: wantLBSubnet,
+		},
+		{
+			name:   "subnet specified by ID on another network is rejected",
+			subnet: infrav1.SubnetParam{ID: ptr.To(otherSubnetID)},
+			expect: func(m *mock.MockNetworkClientMockRecorder) {
+				m.GetSubnet(otherSubnetID).Return(&subnets.Subnet{ID: otherSubnetID, NetworkID: otherNetworkID}, nil)
+			},
+			wantErr: "no subnet match was found",
+		},
+		{
+			name:   "subnet specified by filter matching nothing on the network is rejected",
+			subnet: infrav1.SubnetParam{Filter: &infrav1.SubnetFilter{Name: "other-subnet"}},
+			expect: func(m *mock.MockNetworkClientMockRecorder) {
+				m.ListSubnet(subnets.ListOpts{Name: "other-subnet", NetworkID: lbNetworkID}).Return([]subnets.Subnet{}, nil)
+			},
+			wantErr: "no subnet match was found",
+		},
+		{
+			name:   "subnet lookup error is returned",
+			subnet: infrav1.SubnetParam{ID: ptr.To(lbSubnetID)},
+			expect: func(m *mock.MockNetworkClientMockRecorder) {
+				m.GetSubnet(lbSubnetID).Return(nil, gophercloud.ErrUnexpectedResponseCode{Actual: 500})
+			},
+			wantErr: "failed to find load balancer subnet",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			g := NewWithT(t)
+			mockCtrl := gomock.NewController(t)
+			mockScopeFactory := scope.NewMockScopeFactory(mockCtrl, "")
+
+			mockScopeFactory.NetworkClient.EXPECT().GetNetwork(lbNetworkID).Return(&networks.Network{
+				ID:      lbNetworkID,
+				Name:    "lb-network",
+				Subnets: []string{lbSubnetID},
+			}, nil)
+			tt.expect(mockScopeFactory.NetworkClient.EXPECT())
+
+			networkingService, err := networking.NewService(scope.NewWithLogger(mockScopeFactory, testr.New(t)))
+			g.Expect(err).NotTo(HaveOccurred())
+
+			openStackCluster := &infrav1.OpenStackCluster{
+				Spec: infrav1.OpenStackClusterSpec{
+					APIServer: &infrav1.APIServer{
+						ManagedLoadBalancer: &infrav1.APIServerLoadBalancer{
+							Network: &infrav1.NetworkParam{ID: ptr.To(lbNetworkID)},
+							Subnets: []infrav1.SubnetParam{tt.subnet},
+						},
+					},
+				},
+			}
+
+			err = resolveLoadBalancerNetwork(openStackCluster, networkingService)
+			if tt.wantErr != "" {
+				g.Expect(err).To(MatchError(ContainSubstring(tt.wantErr)))
+				return
+			}
+			g.Expect(err).NotTo(HaveOccurred())
+			g.Expect(openStackCluster.Status.APIServerManagedLoadBalancer.LoadBalancerNetwork.ID).To(Equal(lbNetworkID))
+			g.Expect(openStackCluster.Status.APIServerManagedLoadBalancer.LoadBalancerNetwork.Subnets).To(Equal(tt.wantSubnets))
 		})
 	}
 }
